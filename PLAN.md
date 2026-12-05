@@ -30,7 +30,7 @@ only after the owner replies `APPROVE GATE N`.
 | 5 | `feat/fastapi-contract` | 5 student endpoints, Pydantic schemas, Prometheus metrics | ✅ approved, merged as PR #5 |
 | 6 | `feat/replay-agent` | Mock API, state machine, outbox, retries, receipts, evidence, offline guard | ✅ approved, merged as PR #6 |
 | 7 | `feat/drift-retraining` | PSI and performance drift, episodes, retrain, quality gate, promote, reject, rollback | ✅ approved, merged as PR #7 |
-| 8 | `feat/observability-slack` | Prometheus, Grafana, Alertmanager→Slack, real alert delivery | 🔄 in progress (Slack delivery pending webhook) |
+| 8 | `feat/observability-slack` | Prometheus, Grafana, Alertmanager→Slack, real alert delivery | 🔄 in review (Slack delivery demonstrated) |
 | 9 | `ci/docker-compose-ghcr` (part 1) | Compose hardening: health, limits, volumes, restart persistence | ⏳ |
 | 10 | `ci/docker-compose-ghcr` (part 2) | Multi-arch GHCR publish on `main`, deploy workflow | ⏳ (evidence comes from the post-merge run) |
 | 11 | `feat/kubernetes-bonus` | Minikube, probes, scaling (only after Gates 0–10) | ⏳ |
