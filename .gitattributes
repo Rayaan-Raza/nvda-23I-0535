@@ -1,0 +1,17 @@
+# Store every text file with LF endings in the repository and the working tree,
+# no matter what core.autocrlf is set to on Windows. This keeps file hashes,
+# shell scripts and Docker build contexts the same on Windows, Linux CI and
+# ARM64 hosts.
+* text=auto eol=lf
+
+# Data and fixtures must stay byte-identical: their SHA-256 values are
+# recorded in manifests, so Git must never rewrite their line endings.
+*.csv      -text
+*.parquet  binary
+*.joblib   binary
+*.pkl      binary
+*.png      binary
+*.jpg      binary
+
+# PowerShell scripts run only on Windows.
+*.ps1      text eol=crlf

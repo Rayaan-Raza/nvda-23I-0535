@@ -1,0 +1,52 @@
+# --- Secrets (never commit) ---------------------------------------------------
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+slack_webhook*
+*.secret
+
+# --- Python / tooling -----------------------------------------------------------
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+coverage.xml
+htmlcov/
+build/
+dist/
+
+# --- Data: versioned by DVC, never by plain Git ------------------------------------
+# DVC manages these paths. Their *.dvc pointer files are committed.
+data/raw/
+data/data_raw/
+data/processed/
+data/interim/
+!data/**/.gitkeep
+# Small hand-made fixtures under tests/fixtures/ are committed on purpose.
+
+# --- Models / experiment state (stored in MLflow and volumes, not Git) -----------
+mlruns/
+mlartifacts/
+models/
+*.joblib
+*.pkl
+
+# --- Runtime evidence and logs (exported deliberately, never committed in bulk) ---
+/evidence/runtime/
+*.log
+
+# --- OS / editor ----------------------------------------------------------------
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
