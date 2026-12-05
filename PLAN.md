@@ -56,7 +56,7 @@ The per-gate test list is in §6.
 ## 4. Corrections and conflicts (README vs plan) and how they were resolved
 | # | Issue | Resolution | Status |
 |---|---|---|---|
-| C1 | The README says the CSV has exactly 6 columns, but the supplied file has 7 columns and 505 tickers | Filter to NVDA and emit the contractual 6-column `nvda.csv` (`DATASET_PATH`) | Instructor to confirm the file |
+| C1 | The README says the CSV has exactly 6 columns, but the supplied file has 7 columns and 505 tickers | Filter to NVDA and emit the contractual 6-column `nvda.csv` (`DATASET_PATH`) | ✅ Resolved 2026-12-05: owner confirmed the 505-ticker file is the intended dataset |
 | C2 | `trained_through` prose ("including labels") vs worked example (`as_of−1`) | Default to the prose definition and store both dates in the manifest. Switch before the freeze if the instructor says so | **Open (instructor)** |
 | C3 | The README requires CI "on push"; the plan only had PR CI | CI runs on `push` and `pull_request` | Done (Gate 1) |
 | C4 | The env template mentions "drift/gate config", but criteria must be frozen | Thresholds live in a versioned policy module, not in env | Gate 7 |
