@@ -134,7 +134,7 @@ After the replay freeze, decisions marked *frozen* must not change.
 | Grading effect | Monitoring and adaptation (15). |
 
 ## D-009 `trained_through` semantics
-**[A] · Proposed. Instructor confirmation pending**
+**[A] · Implemented (Gate 4) with the prose default. Instructor confirmation still pending**
 
 | Field | |
 |---|---|
@@ -144,7 +144,7 @@ After the replay freeze, decisions marked *frozen* must not change.
 | Alternatives | Follow the example and use the feature-row date. |
 | Why this | Prose is normative, and both readings satisfy ≤ `as_of`. |
 | What could go wrong | The central validator expects the other reading. |
-| Tests | G4: `trained_through ≤ as_of`; consistent with the manifest. |
+| Tests | `tests/unit/lifecycle/test_training.py`: trained_through equals the last label-observation date and never exceeds as_of (a forged later label date raises). Recorded runs: nvda-v1 trained_through 2017-02-07, nvda-v2 2018-02-07; `TRAINED_THROUGH_RULE` in `lifecycle/train.py` is the single switch. |
 | Grading effect | Contract validity of every submission. |
 
 ## D-010 CI triggers, tooling and supply chain
@@ -205,3 +205,18 @@ After the replay freeze, decisions marked *frozen* must not change.
 | What could go wrong | The tuned logreg's CV score is slightly optimistic (C chosen on the same folds), so the holdout is the unbiased number. Replay-period base rates may differ from 2013–2018, which drift detection (Gate 7) and retraining on replay-visible bars must handle. |
 | Tests | `tests/unit/models/`: hand-computed Brier, accuracy, balanced accuracy (None for one class), coverage, penalized Brier, calibration bins and skill points; baseline equals the clipped last-60 definition; probabilities finite in [0,1] and UP only when p > 0.5; scaler fitted on training rows only; deterministic fits and reports; a spy on every fit proves training rows precede scored rows and the holdout is never trained on during selection; rewriting all bars after the first holdout session leaves folds, C and selection unchanged. `tests/integration/test_evaluation_real.py`: real label counts (680/578, 12 ties), 1,238 usable rows, holdout window, and a fresh run reproduces the committed metrics. |
 | Grading effect | Leakage-safe evaluation and honest baseline comparison (ML 5); replay Brier skill (2); reproducibility through DVC. |
+
+## D-014 MLflow tracking and the model store with an atomic active pointer
+**[M]/[R] · Proposed (Gate 4)**
+
+| Field | |
+|---|---|
+| Problem | The rubric needs genuine initial and subsequent MLflow runs with lineage, a reloadable versioned model, and an identifiable deployed model and promotion record. Serving must never read a half-written or tampered model. |
+| Why needed | Experiment/model lifecycle (10 marks); the envelope's `model_version` and `model_sha256` must identify the served artifact. |
+| Implementation | MLflow 3.18 server (Compose) with a PostgreSQL backend and proxied artifacts on a named volume; image built from hash-locked requirements; password from a Compose secret. `lifecycle/train.py` logs one run per training (params, per-fold and aggregate metrics, data SHA-256, DVC revision, Git SHA, trained_through, model + manifest + evaluation report + environment artifacts). `lifecycle/registry.py` stores immutable versions `nvda-vN`, verifies the SHA-256 before unpickling, swaps `active.json` with a temp file + `os.replace`, appends `history.jsonl`, supports rollback, and tags the replaced run `superseded by …`. `lifecycle/export_runs.py` exports run lineage as evidence. |
+| Alternatives | MLflow Model Registry aliases as the serving pointer (adds a network dependency to every model load). MLflow file store (not the required persistent server). Storing the pointer in Postgres now (comes with the agent ledger in Gate 6; the file pointer stays the serving source). |
+| Why this | The serving path depends only on a local volume and a hash check; MLflow holds lineage and copies of the exact bytes. |
+| What could go wrong | joblib/pickle executes code on load, so the hash check is mandatory and tested. MLflow down at training time makes training fail loudly; serving is unaffected. |
+| Tests | `tests/unit/lifecycle/`: sequential immutable versions, tamper refusal before unpickling, failed pointer write keeps the old pointer, corrupt candidate cannot be activated, rollback, two runs on a SQLite MLflow store, fresh-process reload with identical predictions, deterministic artifact bytes, credential redaction, and consistency of the committed evidence. |
+| Result | Run `6463a120…` nvda-v1 on data-v1 (logreg C=1e-3, holdout Brier 0.2462 vs instructor baseline 0.2461, slightly worse). Run `c7c1e324…` nvda-v2 on data-v2 (logreg C=1e-4, 0.2463 vs 0.2499), active. Model SHA-256 `16dfb004…21cd`. |
+| Grading effect | MLflow real runs and lineage (4); reloadable versioned model (3); groundwork for the promotion/rollback gate (3, Gate 7). |

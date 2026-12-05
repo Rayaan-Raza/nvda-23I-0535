@@ -77,6 +77,19 @@ Later gates will add `docker compose up --build -d`, `make test` and `make train
 - **Run it:** `uv run dvc repro evaluate` (or `uv run python -m nvda_market_intelligence.models.evaluate --data data/processed/nvda.csv --report ... --metrics ... --summary ...`).
 - **Result on data-v2:** see [reports/evaluation/summary.md](reports/evaluation/summary.md). The selected logreg (C=1e-4) scores holdout Brier 0.2463 vs 0.2499 for the instructor's rolling baseline. The signal is weak and the report says so.
 
+## MLflow and model lifecycle
+```bash
+python -c "import secrets,pathlib; pathlib.Path('secrets').mkdir(exist_ok=True); pathlib.Path('secrets/postgres_password.txt').write_text(secrets.token_hex(24))"
+docker compose up -d --build postgres mlflow        # UI: http://127.0.0.1:${MLFLOW_HOST_PORT:-5000}
+export MLFLOW_TRACKING_URI=http://127.0.0.1:${MLFLOW_HOST_PORT:-5000} MODEL_DIR=models
+uv run dvc get . data/processed/nvda.csv --rev data-v1 -o nvda_v1.csv
+uv run python -m nvda_market_intelligence.lifecycle.train --data nvda_v1.csv --data-version data-v1 --dvc-rev "$(git rev-parse 'data-v1^{commit}')"
+uv run python -m nvda_market_intelligence.lifecycle.train --data data/processed/nvda.csv --data-version data-v2 --dvc-rev "$(git rev-parse 'data-v2^{commit}')" --manifest-out evidence/manifests/model_manifest.json
+```
+- Each training is one MLflow run (experiment `nvda-next-session-direction`) with params, per-fold metrics, data/DVC/Git provenance and the exact model bytes.
+- The model store (`MODEL_DIR`) keeps immutable versions `nvda-v1`, `nvda-v2`, …, an atomically replaced `active.json` and an append-only `history.jsonl`. Every load re-checks the SHA-256 first.
+- Evidence: [model manifest](evidence/manifests/model_manifest.json), [run export](evidence/mlflow/runs_export.json), [promotion history](evidence/manifests/promotion_history.jsonl).
+
 ## Configuration
 Every variable is documented in [.env.example](.env.example). The contract variables are
 `ROLL_NO`, `DATA_MODE`, `DATASET_PATH`, `MARKET_API_URL`, `MARKET_API_TOKEN`, `SESSION_ID`,

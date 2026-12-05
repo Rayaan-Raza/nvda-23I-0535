@@ -1,0 +1,2 @@
+{"action": "ACTIVATE", "activated_at_utc": "2026-12-05T07:28:40Z", "model_sha256": "fecab964802f1664b8106c46d746f26fc1d5aaabcb9c4be53a340689ff21d6c9", "model_version": "nvda-v1", "previous_model_version": null, "reason": "trained on data-v1; replaces nothing (initial)"}
+{"action": "ACTIVATE", "activated_at_utc": "2026-12-05T07:28:51Z", "model_sha256": "16dfb004a3843b9f0147089860baa180de00ad87596d87bd6ec89fae25d021cd", "model_version": "nvda-v2", "previous_model_version": "nvda-v1", "reason": "trained on data-v2; replaces nvda-v1"}

@@ -1,0 +1,107 @@
+{
+  "code": {
+    "git_dirty": false,
+    "git_sha": "94b4ab6b9862edf30ac3988767ede65c200ebfd8"
+  },
+  "created_at_utc": "2026-12-05T07:28:39Z",
+  "data": {
+    "bars": 1007,
+    "data_version": "data-v1",
+    "dvc_rev": "3d807e133a209dcc8adbbcedc353dd3f03794e54",
+    "first_date": "2013-02-08",
+    "last_date": "2017-02-07",
+    "path": "C:/Users/rayaan/AppData/Local/Temp/claude/s/127869825833/scratchpad/nvda_v1.csv",
+    "sha256": "4f32dd795f7c8461dcae31b92011f9fd0009e8954c9dba4c927345a803221f11"
+  },
+  "environment": {
+    "joblib": "1.6.0",
+    "mlflow-skinny": "3.18.0",
+    "numpy": "2.5.5",
+    "pandas": "3.1.2",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.16",
+    "scikit-learn": "1.9.1",
+    "scipy": "1.18.1"
+  },
+  "feature_columns": [
+    "ret_1",
+    "ret_2",
+    "ret_5",
+    "ret_10",
+    "intraday_ret",
+    "range_pct",
+    "close_loc",
+    "gap",
+    "vol_5",
+    "vol_10",
+    "vol_20",
+    "sma_ratio_5",
+    "sma_ratio_10",
+    "sma_ratio_20",
+    "rel_volume_20"
+  ],
+  "feature_schema_sha256": "197c91084c9eff3f942262d02581c073e6128cd5e008aa2784cbefb31f8c2b0c",
+  "feature_schema_version": "nvda-features/1.0",
+  "mlflow": {
+    "artifact_path": "model/model.joblib",
+    "experiment": "nvda-next-session-direction",
+    "run_id": "6463a1204c644d16b4c92200b80c687c",
+    "tracking_uri": "http://127.0.0.1:5050"
+  },
+  "model": {
+    "C": 0.001,
+    "model_family": "logreg"
+  },
+  "model_bytes": 1809,
+  "model_path": "versions/nvda-v1/model.joblib",
+  "model_sha256": "fecab964802f1664b8106c46d746f26fc1d5aaabcb9c4be53a340689ff21d6c9",
+  "model_version": "nvda-v1",
+  "schema": "nvda-model-manifest/1.0",
+  "serialization": "joblib (pickle protocol 5); hash verified before load",
+  "trained_through": "2017-02-07",
+  "training": {
+    "as_of": "2017-02-07",
+    "down_labels": 457,
+    "max_feature_date": "2017-02-06",
+    "max_label_observation_date": "2017-02-07",
+    "rows": 986,
+    "train_start_date": "2013-03-11",
+    "trained_through": "2017-02-07",
+    "trained_through_rule": "max_label_observation_date",
+    "up_labels": 529
+  },
+  "validation": {
+    "cv_mean_brier": {
+      "baseline_up_rate": 0.24940123456790123,
+      "hgb": 0.2592752131201549,
+      "instructor_rolling_baseline": 0.25280278643129106,
+      "logreg": 0.24941983314605407
+    },
+    "holdout_dates": [
+      "2016-04-27",
+      "2017-02-06"
+    ],
+    "holdout_instructor_baseline": {
+      "accuracy": 0.5634517766497462,
+      "balanced_accuracy": 0.4921474358974359,
+      "brier": 0.24612521150592215,
+      "coverage": 1.0,
+      "log_loss": 0.6857299753639803,
+      "n": 197
+    },
+    "holdout_selected": {
+      "accuracy": 0.5888324873096447,
+      "balanced_accuracy": 0.49572649572649574,
+      "brier": 0.2462252038210112,
+      "coverage": 1.0,
+      "log_loss": 0.6857274806526944,
+      "n": 197
+    },
+    "holdout_skill_vs_instructor_baseline": {
+      "brier_skill": -0.00040626604026972046,
+      "rubric_skill_points": 0.0
+    },
+    "protocol": "chronological 80/20; 5-fold expanding walk-forward CV on development rows",
+    "selected_model": "logreg"
+  }
+}
