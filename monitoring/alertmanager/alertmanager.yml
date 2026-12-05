@@ -1,0 +1,21 @@
+# Alertmanager -> Slack (Gate 8). The webhook URL is NEVER in this file: it is read
+# from the Compose secret /run/secrets/slack_webhook_url (git-ignored source file
+# secrets/slack_webhook_url.txt).
+route:
+  receiver: slack
+  group_by: [alertname]
+  group_wait: 10s
+  group_interval: 2m
+  repeat_interval: 4h
+receivers:
+  - name: slack
+    slack_configs:
+      - api_url_file: /run/secrets/slack_webhook_url
+        channel: "#nvda-alerts"
+        send_resolved: true
+        title: '[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }} ({{ .CommonLabels.severity }})'
+        text: >-
+          {{ range .Alerts }}*{{ .Annotations.summary }}*
+          {{ .Annotations.description }}
+          started {{ .StartsAt }}
+          {{ end }}

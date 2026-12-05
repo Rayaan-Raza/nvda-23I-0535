@@ -1,0 +1,42 @@
+# promtool test rules monitoring/prometheus/tests/nvda_rules_test.yml
+rule_files:
+  - ../rules/nvda.yml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'up{job="nvda-api", instance="api:8000"}'
+        values: "0x5"
+      - series: "nvda_drift_detected"
+        values: "0 1 1 1"
+      - series: "nvda_data_validation_failures_total"
+        values: "0 1 1 1"
+      - series: 'nvda_model_retrains_total{outcome="failed"}'
+        values: "0 0 1 1"
+      - series: "nvda_submission_failures_total"
+        values: "0 0 0 0"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: NvdaApiDown
+        exp_alerts:
+          - exp_labels: {severity: critical, job: nvda-api, instance: "api:8000"}
+            exp_annotations:
+              summary: "NVDA student API is not being scraped"
+              description: "Prometheus cannot scrape api:8000/metrics for 1 minute."
+      - eval_time: 2m
+        alertname: NvdaDriftDetected
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "Input drift detected (PSI policy D-018)"
+              description: "Confirmed drift starts an alert episode and automatic retraining."
+      - eval_time: 3m
+        alertname: NvdaRetrainFailed
+        exp_alerts:
+          - exp_labels: {severity: warning, outcome: failed}
+            exp_annotations:
+              summary: "A drift-triggered retraining failed"
+              description: "The incumbent keeps serving; the episode retries automatically."
+      - eval_time: 3m
+        alertname: NvdaSubmissionFailures
+        exp_alerts: []
