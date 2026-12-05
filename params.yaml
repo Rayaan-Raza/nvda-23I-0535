@@ -1,0 +1,7 @@
+# Data snapshot parameters, read by the DVC `prepare` stage.
+# Changing `snapshot` produces a new, versioned data/processed/nvda.csv.
+# Every version is committed with its dvc.lock and tagged (data-v1, data-v2, ...).
+# See DECISIONS.md D-011.
+snapshot:
+  label: v1
+  through: "2017-02-07"  # quoted: DVC params must be strings, not YAML dates

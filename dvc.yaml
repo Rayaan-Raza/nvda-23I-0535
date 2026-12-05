@@ -1,0 +1,25 @@
+stages:
+  prepare:
+    desc: >-
+      Filter the immutable multi-ticker source to NVDA (before any shift),
+      validate it against the README contract (abort on any violation, no repair),
+      apply the snapshot cutoff and write the six-column dataset plus its manifest.
+    cmd: >-
+      python -m nvda_market_intelligence.data.build
+      --source data/raw/all_stocks_5yr.csv
+      --output data/processed/nvda.csv
+      --manifest data/manifests/nvda_dataset_manifest.json
+      --params params.yaml
+    deps:
+      - data/raw/all_stocks_5yr.csv
+      - src/nvda_market_intelligence/data/schema.py
+      - src/nvda_market_intelligence/data/validate.py
+      - src/nvda_market_intelligence/data/ingest.py
+      - src/nvda_market_intelligence/data/build.py
+    params:
+      - snapshot.label
+      - snapshot.through
+    outs:
+      - data/processed/nvda.csv
+      - data/manifests/nvda_dataset_manifest.json:
+          cache: false   # small JSON, committed to Git for review
