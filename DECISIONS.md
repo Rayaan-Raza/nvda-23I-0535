@@ -106,17 +106,17 @@ After the replay freeze, decisions marked *frozen* must not change.
 | Grading effect | Data pipeline (10). |
 
 ## D-007 Scale-free features only
-**[R] · Proposed (Gate 3)**
+**[R] · Accepted (Gate 3)**
 
 | Field | |
 |---|---|
 | Problem | The dev data (2013–2018) and the replay data (2025) differ in price level by more than 10× because of the 2021 and 2024 splits. |
 | Why needed | Raw price or volume levels would push the model out of distribution and trigger false drift. |
-| Implementation | Returns (1/2/5/10), intraday range, close position within the bar, overnight gap, trailing volatility (5/10/20), close/SMA−1, and volume / trailing median(20). All windows are trailing, and every transform is fitted inside each fold. No `log1p(volume)`, no calendar features, no raw prices. |
+| Implementation | `features/build.py`, schema `nvda-features/1.0` (15 columns, SHA-256 fingerprint recorded with every report): returns over 1/2/5/10 sessions, intraday return, range/close, close location within the bar (0.5 for a flat bar), overnight gap, std of 1-session returns over 5/10/20, close/SMA(5/10/20)−1, and `log((volume+1)/(median20(volume)+1))`. All windows are trailing; the first 20 rows are warm-up and are dropped, never imputed. Scaling happens inside each fold's Pipeline. No `log1p(volume)`, no calendar features, no raw prices. |
 | Alternatives | Raw prices with scaling (scale-dependent); a large indicator library (over-fitting on about 1.2k rows). |
 | Why this | Invariant to splits and easy to explain. |
 | What could go wrong | Too little signal, a real limit of daily direction prediction. Results are reported honestly against the baseline. |
-| Tests | G3: features unchanged when all prices are multiplied by 10; causality mutation test. |
+| Tests | `tests/unit/features/test_features.py`: features identical under ×10, ×0.25 and ×1/40 price splits; volume feature stable under a 4× share-count change; truncating, rewriting or appending rows after t never changes features at or before t; hand-computed values; static guard against `bfill`, `center=True`, negative shifts and `fillna(`. A deliberate `shift(-1)` mutation was confirmed to fail 8 tests. |
 | Grading effect | Leakage-safe design (5); replay skill (2). |
 
 ## D-008 Frozen decision policy (drift and quality-gate thresholds)
@@ -189,3 +189,19 @@ After the replay freeze, decisions marked *frozen* must not change.
 | Tests | The `dependency-audit` CI job (two steps); the dependency-policy unit tests. |
 | Review trigger | Remove the ignore as soon as `diskcache` or `dvc-data` ships a fix. Re-check at every gate. |
 | Grading effect | Config/secret hygiene and CI checks (DevOps 15). |
+
+## D-013 Model portfolio and leakage-safe evaluation protocol
+**[R] · Proposed (Gate 3; C-tuning policy chosen by the owner 2026-12-05)**
+
+| Field | |
+|---|---|
+| Problem | Choose an initial model for P(close[t+1] > close[t]) and prove it is not worse than the instructor's scoring baseline, without leaking future information. |
+| Why needed | Replay skill points (2) are Brier-based against the clipped last-60 UP-rate baseline, and the rubric rewards leakage-safe evaluation (5). |
+| Implementation | Three candidates in `models/candidates.py`: the instructor-style clipped last-60 UP-rate baseline, StandardScaler + L2 logistic regression, and a conservatively regularized HistGradientBoosting (fixed seed). Protocol in `models/evaluate.py`: chronological 80/20 split; 5-fold expanding walk-forward CV on the development 80% (min 250 training rows), with a guard that every training label matured on or before the first test session; logreg's C is picked from the fixed grid {1e-4, 1e-3, 1e-2, 1e-1, 1} by mean fold Brier; the supervised model with the lowest mean fold Brier is selected (ties → logreg); only then is every candidate refitted on all development rows and scored once on the holdout. Brier is primary; accuracy, balanced accuracy, log loss, coverage, penalized Brier and calibration bins are reported. DVC stage `evaluate` writes `reports/evaluation/`. |
+| Result (data-v2) | 1,238 usable rows (670 UP / 568 DOWN); development 990, holdout 248 (2017-02-13 → 2018-02-06). C=1e-4 chosen. CV mean Brier: logreg 0.2487, constant baseline 0.2509, instructor rolling baseline 0.2517, HGB 0.2621. **Holdout Brier: logreg 0.2463 vs instructor rolling baseline 0.2499 (skill +0.014, ≈0.03 of 2 rubric points)**; the long-run constant prior scores 0.2455. HGB is worse than every baseline. |
+| Honest reading | Daily NVDA direction has almost no learnable signal in these features. The best Brier comes from heavy shrinkage toward the long-run UP rate plus tiny feature tilts (all standardized coefficients < 0.004). The selected logreg predicts UP for every holdout row (balanced accuracy 0.50). The advantage over the instructor baseline comes from using the long-run base rate instead of a noisy 60-session window, not from timing. Nothing is overstated. |
+| Alternatives | Fixed C=0.1 (CV 0.2592, worse than baselines). Ship the constant prior (not a supervised model; scored 0.2455 on holdout but was not selectable by protocol). Larger feature sets or deep models (over-fitting risk on ~1.2k rows, more drift surface). |
+| Why this | The owner chose "tune C on dev folds": honest best-Brier choice, still a real supervised model, holdout touched once. |
+| What could go wrong | The tuned logreg's CV score is slightly optimistic (C chosen on the same folds), so the holdout is the unbiased number. Replay-period base rates may differ from 2013–2018, which drift detection (Gate 7) and retraining on replay-visible bars must handle. |
+| Tests | `tests/unit/models/`: hand-computed Brier, accuracy, balanced accuracy (None for one class), coverage, penalized Brier, calibration bins and skill points; baseline equals the clipped last-60 definition; probabilities finite in [0,1] and UP only when p > 0.5; scaler fitted on training rows only; deterministic fits and reports; a spy on every fit proves training rows precede scored rows and the holdout is never trained on during selection; rewriting all bars after the first holdout session leaves folds, C and selection unchanged. `tests/integration/test_evaluation_real.py`: real label counts (680/578, 12 ties), 1,238 usable rows, holdout window, and a fresh run reproduces the committed metrics. |
+| Grading effect | Leakage-safe evaluation and honest baseline comparison (ML 5); replay Brier skill (2); reproducibility through DVC. |
