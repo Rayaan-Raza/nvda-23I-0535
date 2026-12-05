@@ -31,3 +31,6 @@ evidence
 docs
 k8s
 *.log
+
+# DVC remote objects are for `dvc pull`, never for an image layer.
+dvc-remote
