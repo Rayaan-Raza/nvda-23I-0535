@@ -1,0 +1,21 @@
+{
+  "selected_model": "logreg",
+  "cv_mean_brier": {
+    "baseline_up_rate": 0.250943,
+    "logreg": 0.248732,
+    "hgb": 0.262096,
+    "instructor_rolling_baseline": 0.251658
+  },
+  "holdout_brier": {
+    "baseline_up_rate": 0.24552,
+    "logreg": 0.246289,
+    "hgb": 0.260836,
+    "instructor_rolling_baseline": 0.249895
+  },
+  "holdout_accuracy": {
+    "baseline_up_rate": 0.568548,
+    "logreg": 0.568548,
+    "hgb": 0.516129,
+    "instructor_rolling_baseline": 0.540323
+  }
+}

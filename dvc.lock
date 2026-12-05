@@ -38,3 +38,46 @@ stages:
       hash: md5
       md5: 42b763422347afac23e5491c4f9b03a7
       size: 55415
+  evaluate:
+    cmd: python -m nvda_market_intelligence.models.evaluate --data 
+      data/processed/nvda.csv --report reports/evaluation/evaluation_report.json
+      --metrics reports/evaluation/metrics.json --summary 
+      reports/evaluation/summary.md
+    deps:
+    - path: data/processed/nvda.csv
+      hash: md5
+      md5: 42b763422347afac23e5491c4f9b03a7
+      size: 55415
+    - path: src/nvda_market_intelligence/features/build.py
+      hash: md5
+      md5: 4697f39de46baeef244e4dce2b4799f5
+      size: 3665
+    - path: src/nvda_market_intelligence/features/labels.py
+      hash: md5
+      md5: 5c8db0abc943fc78db51239dde623488
+      size: 1077
+    - path: src/nvda_market_intelligence/models/candidates.py
+      hash: md5
+      md5: 6c1dd9e7222d6b9c6d3cc9779136c9ac
+      size: 3739
+    - path: src/nvda_market_intelligence/models/evaluate.py
+      hash: md5
+      md5: 6e41d68add55e7d0ed1b8b5638af9a69
+      size: 14330
+    - path: src/nvda_market_intelligence/models/metrics.py
+      hash: md5
+      md5: a56231ebe0549f200577d92ddd0b1758
+      size: 4560
+    outs:
+    - path: reports/evaluation/evaluation_report.json
+      hash: md5
+      md5: 058442a3c58ba86ae08b30e391a839f1
+      size: 23157
+    - path: reports/evaluation/metrics.json
+      hash: md5
+      md5: b4718720f28bf9de25e028e73e46cb2f
+      size: 482
+    - path: reports/evaluation/summary.md
+      hash: md5
+      md5: 9126973aa75bd9e0c41e8b58b80d281b
+      size: 704
