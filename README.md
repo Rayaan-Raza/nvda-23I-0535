@@ -36,6 +36,7 @@ The api and agent are separate containers built from one image. All state lives 
 | `reports/evaluation/` | Generated Gate 3 evaluation report, summary and DVC metrics |
 | `tests/` | `unit`, `contract`, `integration`, `chaos` suites |
 | `.github/workflows/ci.yml` | CI on push and pull request |
+| `.github/workflows/publish.yml` | Multi-arch app image build and GHCR publish (Gate 10) |
 | `prompts.jsonl`, `docs/prompts/` | AI-assistance log (assignment requirement) |
 | `submission.json`, `challenge.md` | Submission metadata and the in-lab challenge |
 
@@ -185,7 +186,7 @@ The agent checks input drift on every processed event and retrains in the backgr
 | Alertmanager | http://127.0.0.1:9093 | routes every alert to Slack `#nvda-alerts` |
 | Grafana | http://127.0.0.1:3000 | user `admin`, password from `secrets/grafana_admin_password.txt`; dashboard "NVDA Market Intelligence" |
 
-Alerts: NvdaApiDown, NvdaApiNotReady, NvdaDataQualityFailure, NvdaDriftDetected, NvdaRetrainFailed, NvdaSubmissionFailures.
+Alerts: NvdaApiDown, NvdaApiNotReady, NvdaDataQualityFailure, NvdaDriftDetected, NvdaModelRetrained (a drift-triggered retrain finished as promoted or rejected), NvdaRetrainFailed, NvdaSubmissionFailures.
 
 Secrets (git-ignored, one line each, created by the owner):
 - `secrets/slack_webhook_url.txt`: the Slack Incoming Webhook. Alertmanager reads it with `api_url_file`; it is never in config, env, logs or Git.
@@ -246,6 +247,20 @@ Replace the Slack placeholder in `secrets/slack_webhook_url.txt` with the real I
 | grafana | 3000 |
 
 Every long-running service has a healthcheck, a restart policy and memory and CPU limits, and starts only after the services it depends on are healthy (see `compose.yaml`). State lives in named volumes, which survive `docker compose restart` and `docker compose down` followed by `up`; only `docker compose down -v` deletes them.
+
+## Container image (GHCR)
+The app image (api, agent, trainer and mock market) is built by the `image` workflow (`.github/workflows/publish.yml`, DECISIONS.md D-021) for `linux/amd64` and `linux/arm64`.
+
+- **Where:** `ghcr.io/rayaan-raza/nvda-23i-0535`.
+- **Tags:** `sha-<full commit sha>` for every push to `main`, the branch name, `latest` on `main`, and the semver version for `v*` tags. The image records its commit (`GIT_SHA` env variable and the `org.opencontainers.image.revision` label).
+- **Pull requests** build both platforms without pushing; only pushes to `main` and `v*` tags publish. Each publish run checks that the pushed digest contains both platforms and writes `image@digest` and the commit to the run summary.
+
+Pull and run the published image by digest (the digest is in the run summary) instead of building locally. `APP_IMAGE` replaces the local `nvda-app:dev` image for the `api`, `agent` and `mock-market` services:
+```bash
+docker pull ghcr.io/rayaan-raza/nvda-23i-0535@sha256:<digest>
+APP_IMAGE=ghcr.io/rayaan-raza/nvda-23i-0535@sha256:<digest> docker compose up -d --no-build
+```
+If the pull is denied, the GHCR package is still private; the owner makes it public in the package settings on GitHub.
 
 ## Configuration
 Every variable is documented in [.env.example](.env.example). The contract variables are

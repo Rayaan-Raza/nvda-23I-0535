@@ -12,6 +12,11 @@ RUN pip install --require-hashes --no-deps -r /tmp/requirements.txt \
     && useradd --create-home --uid 10001 app \
     && mkdir -p /state /models /evidence /data && chown app:app /state /evidence
 
+ARG GIT_SHA=unknown
+ENV GIT_SHA=${GIT_SHA}
+LABEL org.opencontainers.image.source="https://github.com/Rayaan-Raza/nvda-23I-0535" \
+      org.opencontainers.image.revision="${GIT_SHA}"
+
 WORKDIR /app
 COPY src/ /app/src/
 USER app

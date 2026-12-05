@@ -55,7 +55,7 @@ services:
     build:
       context: .
       dockerfile: docker/app/Dockerfile
-    image: nvda-app:dev
+    image: ${APP_IMAGE:-nvda-app:dev}
     env_file:
       - path: .env
         required: false
@@ -79,7 +79,7 @@ services:
     networks: [backend]
 
   agent:
-    image: nvda-app:dev                                # same image as api (built by the api service)
+    image: ${APP_IMAGE:-nvda-app:dev}                  # same image as api (built by the api service)
     depends_on:
       api:
         condition: service_healthy
@@ -114,7 +114,7 @@ services:
   # Development only: local mock of the instructor API (never the real one).
   # docker compose --profile mock up -d ; admin routes stay on the internal network.
   mock-market:
-    image: nvda-app:dev
+    image: ${APP_IMAGE:-nvda-app:dev}
     profiles: [mock]
     command: ["python", "-m", "nvda_market_intelligence.mock_market", "--host", "0.0.0.0",
               "--data", "/data/nvda.csv", "--roll-no", "${ROLL_NO:-23I-0535}",
