@@ -93,6 +93,8 @@ def test_two_genuine_runs_with_distinct_data(lifecycle) -> None:
         assert run.data.params["trained_through"] == m["trained_through"]
         assert run.data.params["data_version"] == m["data"]["data_version"]
         assert "cv_mean_brier.logreg" in run.data.metrics
+        expected = "active" if m is m2 else "superseded by nvda-v2"
+        assert run.data.tags["serving"] == expected
         assert "holdout_brier.instructor_rolling_baseline" in run.data.metrics
         history = client.get_metric_history(run.info.run_id, "fold_brier.logreg")
         assert sorted(h.step for h in history) == [0, 1, 2, 3, 4]

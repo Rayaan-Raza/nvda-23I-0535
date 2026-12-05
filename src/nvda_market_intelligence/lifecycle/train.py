@@ -39,6 +39,7 @@ from urllib.parse import urlsplit, urlunsplit
 import joblib
 import mlflow
 import pandas as pd
+from mlflow.tracking import MlflowClient
 
 from nvda_market_intelligence.features.build import (
     FEATURE_COLUMNS,
@@ -244,6 +245,12 @@ def _log_to_mlflow(
             mlflow.log_metric(f"fold_brier.{name}", m["brier"], step=fold["fold"])
 
 
+def mark_superseded(registry: ModelRegistry, version: str, *, by: str) -> None:
+    """Flip the replaced model's MLflow run from serving=active to superseded."""
+    run_id = registry.manifest(version)["mlflow"]["run_id"]
+    MlflowClient().set_tag(run_id, "serving", f"superseded by {by}")
+
+
 def train_and_register(
     bars: pd.DataFrame,
     *,
@@ -325,6 +332,8 @@ def train_and_register(
                 reason=f"trained on {data_version}; replaces {previous or 'nothing (initial)'}",
             )
             mlflow.set_tags({"serving": "active", "previous_model_version": str(previous)})
+            if previous is not None:
+                mark_superseded(registry, previous, by=version)
             mlflow.log_dict(pointer, "provenance/activation.json")
     log.info("registered %s run=%s sha256=%s", version, run.info.run_id, manifest["model_sha256"])
     return manifest
