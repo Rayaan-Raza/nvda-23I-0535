@@ -30,8 +30,8 @@ only after the owner replies `APPROVE GATE N`.
 | 5 | `feat/fastapi-contract` | 5 student endpoints, Pydantic schemas, Prometheus metrics | ✅ approved, merged as PR #5 |
 | 6 | `feat/replay-agent` | Mock API, state machine, outbox, retries, receipts, evidence, offline guard | ✅ approved, merged as PR #6 |
 | 7 | `feat/drift-retraining` | PSI and performance drift, episodes, retrain, quality gate, promote, reject, rollback | ✅ approved, merged as PR #7 |
-| 8 | `feat/observability-slack` | Prometheus, Grafana, Alertmanager→Slack, real alert delivery | 🔄 in review (Slack delivery demonstrated) |
-| 9 | `ci/docker-compose-ghcr` (part 1) | Compose hardening: health, limits, volumes, restart persistence | ⏳ |
+| 8 | `feat/observability-slack` | Prometheus, Grafana, Alertmanager→Slack, real alert delivery | ✅ approved, merged as PR #8 |
+| 9 | `ci/docker-compose-ghcr` (part 1) | Compose hardening: health, limits, volumes, restart persistence; instructor API URL window (plan 8.5) | 🔄 in review |
 | 10 | `ci/docker-compose-ghcr` (part 2) | Multi-arch GHCR publish on `main`, deploy workflow | ⏳ (evidence comes from the post-merge run) |
 | 11 | `feat/kubernetes-bonus` | Minikube, probes, scaling (only after Gates 0–10) | ⏳ |
 | 12 | `test/chaos-acceptance` then `release/final-submission` | Failure injection and acceptance, then final evidence, submission and freeze | ⏳ |
@@ -139,3 +139,15 @@ No paid resources without explicit approval. Details are in DECISIONS.md D-005.
 | 2026-12-05 | 6 | SQLite ledger deviation (D-016, D-017) approved | Owner replied `APPROVE GATE 6` after the Gate 6 review; PR #6 merged as d85befa | Owner |
 | 2026-12-05 | 7 | Drift reference is the 250 visible feature rows just before the current 60-row window, not a reference window stored with the deployed model (plan 5.2) | Replay bars (2025 prices) and the 2013-2018 training data are different regimes (risk R1); a stored training reference would flag drift on every event (D-018) | Owner ("APPROVE GATE 7", 2026-12-05) |
 | 2026-12-05 | 7 | Performance and bias monitor (matured Brier, signed calibration error, plan 5.2) deferred; only input drift triggers retraining | Scope kept to input drift at Gate 7; the quality gate still compares Brier on matured labels before any promotion (D-018) | Owner ("APPROVE GATE 7", 2026-12-05) |
+| 2026-12-05 | 9 | `CONFIG_CHANGE` evidence is written to the local `agent_events.jsonl` only, not to the central `/v1/agent-events` (plan 8.5 item 8) | The README action enum has no `CONFIG_CHANGE`, so the central API may reject it with 422 (D-020) | Requested (Gate 9) |
+| 2026-12-05 | 9 | No TLS proxy in front of the URL window at Gate 9 (plan 8.5, 16.2) | Every published port is bound to 127.0.0.1; TLS applies when the service is exposed beyond localhost and comes with deployment (D-020) | Requested (Gate 9) |
+
+## Post-Gate-12 backlog (owner, 2026-12-05: "first lets finish all the gates so that our work is finished then we can fix all of this")
+Departures from the plan found during the Gate 8 review that were not approved. They are fixed after Gate 12, not before.
+
+1. Gate 4: the MLflow server runs from its own image, not the app image (unapproved deviation).
+2. Gate 6: bar snapshots are canonical re-encodings, not the exact received bytes.
+3. Gate 6: replay required `MARKET_API_URL` at start-up (fixed in Gate 9, D-020).
+4. Gate 7: the candidate smoke test reloads in-process, not in an isolated process (plan 5.5 step 3), and PSI bin edges are not recorded (plan 5.2).
+5. Gate 7: the human review step "one API prediction after promotion and one after rollback" was not done live.
+6. Gate 8: the agent has no metrics endpoint of its own; Prometheus scrapes its state through the API (the plan test list says `api` and `agent` targets UP).

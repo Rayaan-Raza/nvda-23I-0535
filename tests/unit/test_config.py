@@ -80,7 +80,22 @@ def test_replay_with_all_credentials_is_valid() -> None:
     assert s.market_api_token.get_secret_value() == SENTINEL_TOKEN
 
 
-@pytest.mark.parametrize("missing", ["MARKET_API_URL", "MARKET_API_TOKEN", "SESSION_ID"])
+def test_replay_without_url_starts_not_configured() -> None:
+    """Plan 8.5 item 6: the URL may come later through the URL window."""
+    s = Settings.from_env(replay_env(MARKET_API_URL=""))
+    assert s.is_replay and s.market_api_url is None
+
+
+def test_config_admin_token_is_masked_and_runtime_url_flag_parses() -> None:
+    s = Settings.from_env(
+        replay_env(CONFIG_ADMIN_TOKEN="admin-sentinel", ALLOW_RUNTIME_API_URL="false")  # noqa: S106
+    )
+    assert s.config_admin_token is not None and "admin-sentinel" not in repr(s)
+    assert s.allow_runtime_api_url is False
+    assert Settings.from_env(replay_env()).allow_runtime_api_url is True
+
+
+@pytest.mark.parametrize("missing", ["MARKET_API_TOKEN", "SESSION_ID"])
 def test_replay_fails_fast_when_a_credential_is_missing(missing: str) -> None:
     with pytest.raises(ConfigError, match=missing):
         Settings.from_env(replay_env(**{missing: ""}))

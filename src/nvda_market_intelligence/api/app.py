@@ -18,8 +18,12 @@ from typing import Any
 from fastapi import FastAPI, Response
 from fastapi.responses import JSONResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+from prometheus_client.core import CounterMetricFamily
 from prometheus_client.registry import CollectorRegistry
 
+from nvda_market_intelligence.agent.ledger import Ledger
+from nvda_market_intelligence.agent.loop import LEDGER_FILENAME
+from nvda_market_intelligence.api.market_config import RUNTIME_URL_KEY, build_router
 from nvda_market_intelligence.api.metrics import AgentStateCollector
 from nvda_market_intelligence.config import Settings
 from nvda_market_intelligence.lifecycle.registry import (
@@ -69,11 +73,14 @@ def create_app(
     model_dir: Path | None = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
-    store = FileStateStore(state_dir or Path(os.environ.get("STATE_DIR", "/state")))
+    state_root = state_dir or Path(os.environ.get("STATE_DIR", "/state"))
+    store = FileStateStore(state_root)
+    ledger_path = state_root / LEDGER_FILENAME
     models = ModelHolder(ModelRegistry(model_dir or Path(os.environ.get("MODEL_DIR", "/models"))))
 
     registry = CollectorRegistry(auto_describe=True)
     registry.register(AgentStateCollector(store, models.refresh))
+    registry.register(_ConfigChangesCollector(ledger_path))
 
     app = FastAPI(
         title="NVDA Market Intelligence (student API)",
@@ -82,6 +89,19 @@ def create_app(
         openapi_url=None,
     )
 
+    app.include_router(build_router(settings, ledger_path, settings.evidence_path))
+
+    def url_configured() -> bool:
+        if settings.market_api_url or not settings.is_replay:
+            return True
+        if not ledger_path.is_file():
+            return False
+        led = Ledger(ledger_path)
+        try:
+            return bool(led.get_config(RUNTIME_URL_KEY))
+        finally:
+            led.close()
+
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok", "roll_no": settings.roll_no}
@@ -89,8 +109,12 @@ def create_app(
     @app.get("/ready")
     def ready() -> JSONResponse:
         model_ok, version = models.refresh()
-        ok = model_ok and store.is_readable()
-        return JSONResponse({"ready": ok, "model_version": version}, status_code=200 if ok else 503)
+        configured = url_configured()
+        ok = model_ok and store.is_readable() and configured
+        body: dict[str, Any] = {"ready": ok, "model_version": version}
+        if not configured:
+            body["reason"] = "market API URL not configured"
+        return JSONResponse(body, status_code=200 if ok else 503)
 
     @app.get("/prediction/latest")
     def latest_prediction() -> JSONResponse:
@@ -111,3 +135,22 @@ def create_app(
         return Response(generate_latest(registry), media_type=CONTENT_TYPE_LATEST)
 
     return app
+
+
+class _ConfigChangesCollector:
+    def __init__(self, ledger_path: Path) -> None:
+        self.ledger_path = ledger_path
+
+    def collect(self):  # type: ignore[no-untyped-def]
+        count = 0
+        if self.ledger_path.is_file():
+            led = Ledger(self.ledger_path)
+            try:
+                count = led.config_change_count(RUNTIME_URL_KEY)
+            finally:
+                led.close()
+        yield CounterMetricFamily(
+            "nvda_market_api_config_changes",
+            "Instructor API URL changes applied through the URL window",
+            value=count,
+        )
