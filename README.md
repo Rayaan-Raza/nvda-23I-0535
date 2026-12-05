@@ -1,1 +1,64 @@
-# NVDA_Market_Intelligence
+# NVDA Market Intelligence
+
+An autonomous MLOps service that estimates, at each NVIDIA (NVDA) session close,
+
+`P(close[t+1] > close[t] | information through t)`
+
+It ingests and validates bars and makes leakage-safe probability predictions.
+During the instructor's replay it submits forecasts idempotently and records
+evidence. It also detects drift, retrains automatically and promotes or rejects
+candidate models through a fixed quality gate. Operation is monitored with
+Prometheus, Grafana and Alertmanager→Slack.
+
+> **Not** a trading system and not investment advice. It is a simulated research service for coursework.
+> There is no customer UI: the REST API is the interface.
+
+**Status:** under construction, delivered gate by gate. See [PLAN.md](PLAN.md) for the live gate table
+and [DECISIONS.md](DECISIONS.md) for the rationale behind each design choice.
+
+## Architecture (target)
+```text
+Instructor API  <── outbound HTTPS only ──  agent (poll · validate · drift · predict · submit · retrain)
+                                               │
+ api (FastAPI :8000, localhost) ──────────── PostgreSQL (ledger, outbox, receipts, MLflow backend)
+                                               │
+ MLflow (runs/artifacts) · DVC (data versions) · Prometheus → Grafana · Alertmanager → Slack
+```
+The api and agent are separate containers built from one image. All state lives in named volumes.
+
+## Repository layout (grows gate by gate)
+| Path | Purpose |
+|---|---|
+| `docs/NVDA_MLOPS_ENGINEERING_EXECUTION_PLAN.md` | Original plan of record |
+| `PLAN.md`, `DECISIONS.md` | Execution status and ADRs |
+| `src/nvda_market_intelligence/` | Application package (`config.py` so far) |
+| `tests/` | `unit`, `contract`, `integration`, `chaos` suites |
+| `.github/workflows/ci.yml` | CI on push and pull request |
+| `prompts.jsonl`, `docs/prompts/` | AI-assistance log (assignment requirement) |
+| `submission.json`, `challenge.md` | Submission metadata and the in-lab challenge |
+
+## Prerequisites
+- Git, Docker Desktop with the Compose v2 plugin, and WSL2 on Windows.
+- [uv](https://docs.astral.sh/uv/) for local development. It provides Python 3.12 and the locked environment.
+
+## Local development (offline mode)
+```bash
+cp .env.example .env            # then edit; never commit .env
+uv sync --locked                # creates .venv with Python 3.12 and exact pins
+uv run ruff check . && uv run ruff format --check .
+uv run pytest
+```
+Later gates will add `docker compose up --build -d`, `make test` and `make train`.
+
+## Configuration
+Every variable is documented in [.env.example](.env.example). The contract variables are
+`ROLL_NO`, `DATA_MODE`, `DATASET_PATH`, `MARKET_API_URL`, `MARKET_API_TOKEN`, `SESSION_ID`,
+`POLL_SECONDS`, `BARS_LIMIT`, `EVIDENCE_PATH` and `SLACK_WEBHOOK_URL`.
+- `DATA_MODE=offline` needs no credentials and never contacts the instructor API.
+- `DATA_MODE=replay` refuses to start unless URL, token and session are all set.
+- Drift and quality-gate thresholds are frozen in source (DECISIONS.md D-008) and are not configured through env.
+
+## Security
+- Secrets (`MARKET_API_TOKEN`, `SLACK_WEBHOOK_URL`, DB passwords) live only in an untracked `.env` or in secret files.
+- The code wraps them in a `Secret` type that is masked in repr, str and logs.
+- CI runs a gitleaks secret scan and a `pip-audit` dependency scan.
