@@ -55,7 +55,10 @@ def _read_snapshot_params(path: Path) -> tuple[date | None, str | None]:
 
 def _write_json(path: Path, data: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    # newline="\n": the bytes must match on every OS. The manifest's hash is
+    # recorded in dvc.lock and Git stores LF.
+    text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+    path.write_text(text, encoding="utf-8", newline="\n")
 
 
 def main(argv: list[str] | None = None) -> int:

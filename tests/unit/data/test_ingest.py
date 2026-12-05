@@ -177,6 +177,8 @@ def test_cli_writes_manifest_and_reads_params(tmp_path: Path) -> None:
     data = json.loads(manifest.read_text(encoding="utf-8"))
     assert data["snapshot"]["label"] == "v1"
     assert data["output"]["last_date"] == "2025-03-07"
+    # LF on every OS: the manifest's md5 in dvc.lock must survive a git checkout.
+    assert b"\r\n" not in manifest.read_bytes()
 
 
 def test_cli_returns_2_and_writes_report_on_validation_failure(tmp_path: Path) -> None:
