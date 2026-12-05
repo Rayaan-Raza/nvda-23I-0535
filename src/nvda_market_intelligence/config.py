@@ -108,6 +108,8 @@ class Settings:
     evidence_path: Path
     slack_webhook_url: Secret | None
     log_level: str
+    config_admin_token: Secret | None = None
+    allow_runtime_api_url: bool = True
 
     @property
     def is_replay(self) -> bool:
@@ -142,11 +144,12 @@ class Settings:
                 raise ConfigError("MARKET_API_URL must not include the /v1 suffix")
 
         if data_mode is DataMode.REPLAY:
-            # Report only the variable NAMES, never their values.
+            # Report only the variable NAMES, never their values. MARKET_API_URL may be
+            # empty: the agent then waits NOT_CONFIGURED until the URL window sets it
+            # (owner plan 8.5, D-020).
             missing = [
                 name
                 for name, value in (
-                    ("MARKET_API_URL", market_api_url),
                     ("MARKET_API_TOKEN", token_raw),
                     ("SESSION_ID", session_id),
                 )
@@ -179,4 +182,9 @@ class Settings:
             evidence_path=Path(_clean(source, "EVIDENCE_PATH") or "/evidence"),
             slack_webhook_url=Secret(webhook_raw) if webhook_raw else None,
             log_level=log_level,
+            config_admin_token=Secret(admin_raw)
+            if (admin_raw := _clean(source, "CONFIG_ADMIN_TOKEN"))
+            else None,
+            allow_runtime_api_url=(_clean(source, "ALLOW_RUNTIME_API_URL") or "true").lower()
+            not in ("false", "0", "no"),
         )

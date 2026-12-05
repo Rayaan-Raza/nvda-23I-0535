@@ -22,6 +22,8 @@ services:
       timeout: 3s
       retries: 20
     restart: unless-stopped
+    mem_limit: 512m
+    cpus: 0.5
     networks: [backend]
 
   mlflow:
@@ -47,6 +49,8 @@ services:
       retries: 30
       start_period: 20s
     restart: unless-stopped
+    mem_limit: 768m
+    cpus: 1.0
     networks: [backend]
 
   api:
@@ -60,8 +64,10 @@ services:
     environment:
       STATE_DIR: /state
       MODEL_DIR: /models
+      EVIDENCE_PATH: /evidence
     volumes:
-      - state:/state:ro                                # written only by the agent (Gate 6)
+      - state:/state                                   # api writes runtime_config (URL window, D-020)
+      - evidence:/evidence                             # CONFIG_CHANGE evidence
       - ${MODEL_DIR_HOST:-./models}:/models:ro         # Gate 9 moves this to a named volume
     ports:
       - "127.0.0.1:8000:8000"
@@ -70,13 +76,15 @@ services:
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     restart: unless-stopped
+    mem_limit: 512m
+    cpus: 1.0
     networks: [backend]
 
   agent:
     image: nvda-app:dev                                # same image as api (built by the api service)
     depends_on:
       api:
-        condition: service_started
+        condition: service_healthy
     command: ["python", "-m", "nvda_market_intelligence.agent"]
     env_file:
       - path: .env
@@ -101,6 +109,8 @@ services:
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     restart: on-failure                                # offline mode decides once and exits 0
+    mem_limit: 1g
+    cpus: 1.0
     networks: [backend]
 
   # Development only: local mock of the instructor API (never the real one).
@@ -131,12 +141,19 @@ services:
     volumes:
       - ./monitoring/prometheus:/etc/prometheus:ro
       - prometheus-data:/prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/healthy"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
     ports:
       - "127.0.0.1:${PROMETHEUS_HOST_PORT:-9090}:9090"
     read_only: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     restart: unless-stopped
+    mem_limit: 512m
+    cpus: 0.5
     networks: [backend]
 
   alertmanager:
@@ -146,12 +163,19 @@ services:
     volumes:
       - ./monitoring/alertmanager:/etc/alertmanager:ro
       - alertmanager-data:/alertmanager
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9093/-/healthy"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
     ports:
       - "127.0.0.1:${ALERTMANAGER_HOST_PORT:-9093}:9093"
     read_only: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     restart: unless-stopped
+    mem_limit: 128m
+    cpus: 0.5
     networks: [backend]
 
   grafana:
@@ -166,11 +190,18 @@ services:
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 15s
+      timeout: 3s
+      retries: 10
     ports:
       - "127.0.0.1:${GRAFANA_HOST_PORT:-3000}:3000"
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     restart: unless-stopped
+    mem_limit: 256m
+    cpus: 0.5
     networks: [backend]
 
 secrets:

@@ -46,6 +46,14 @@ CREATE TABLE IF NOT EXISTS evidence_outbox (
     updated_at_utc TEXT NOT NULL,
     UNIQUE (session_id, evidence_id)
 );
+CREATE TABLE IF NOT EXISTS config_changes (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    key            TEXT NOT NULL,
+    old_value      TEXT,
+    new_value      TEXT,
+    set_at_utc     TEXT NOT NULL,
+    set_by         TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS runtime_config (
     key            TEXT PRIMARY KEY,
     value          TEXT,
@@ -231,4 +239,16 @@ class Ledger:
             " set_by=excluded.set_by, previous_value=excluded.previous_value",
             (key, value, utc_now(), set_by, previous),
         )
+        self._x(
+            "INSERT INTO config_changes (key, old_value, new_value, set_at_utc, set_by)"
+            " VALUES (?,?,?,?,?)",
+            (key, previous, value, utc_now(), set_by),
+        )
         return previous
+
+    def config_row(self, key: str) -> dict[str, Any] | None:
+        r = self._x("SELECT * FROM runtime_config WHERE key=?", (key,)).fetchone()
+        return None if r is None else dict(r)
+
+    def config_change_count(self, key: str) -> int:
+        return int(self._x("SELECT COUNT(*) FROM config_changes WHERE key=?", (key,)).fetchone()[0])
