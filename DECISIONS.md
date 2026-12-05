@@ -264,7 +264,7 @@ After the replay freeze, decisions marked *frozen* must not change.
 | Grading effect | AI agent and orchestration (15): autonomous decisions with traces (6), reliable authenticated submissions and idempotence (5), central evidence delivery and replay completion (4). |
 
 ## D-018 Drift monitoring, alert episodes, retraining and the promotion gate
-**[R] · Proposed (Gate 7) · frozen at replay**
+**[R] · Accepted (Gate 7, owner "APPROVE GATE 7" 2026-12-05, both deviations approved) · frozen at replay**
 
 | Field | |
 |---|---|
@@ -276,3 +276,17 @@ After the replay freeze, decisions marked *frozen* must not change.
 | What could go wrong | PSI on 60 samples with 10 bins is noisy and can fire on random variation; the 2-feature and 2-event confirmation reduces this but does not remove it. A rolling reference can miss slow drift that moves both windows together. With few matured labels the gate blocks (`BLOCKED_INSUFFICIENT_LABELS`) and no retrain happens during the replay. A 60-row evaluation window gives a noisy Brier difference, so a good candidate may be rejected (the safe failure). A background retrain that crashes leaves the incumbent active and is counted as `outcome="failed"`. The deviations need owner approval; if the owner prefers the plan's stored reference, the reference source is the only part that changes. |
 | Tests | Tests for the policy (hash, no env reads, PSI and window rules), the episode state machine, the quality gate and promotion or rejection are added with the Gate 7 code. Results recorded in the PR. |
 | Grading effect | Monitoring and adaptation (15): drift detection, retraining trigger, quality-gated promotion with rollback, and traceable evidence. |
+
+## D-019 Observability: Prometheus, Grafana and Alertmanager to Slack
+**[M]/[R] · Proposed (Gate 8)**
+
+| Field | |
+|---|---|
+| Context | The assignment requires Prometheus metrics, a Grafana dashboard and Alertmanager delivering a real alert to Slack for data-quality, drift and critical service failures, without ever exposing the webhook. |
+| Decision | Prometheus v3.5.0, Alertmanager v0.28.1 and Grafana 12.1.0, all digest-pinned, as Compose services on the internal network with UIs published on 127.0.0.1 only (9090, 9093, 3000; host ports overridable). Prometheus scrapes `api:8000/metrics`, which exports the agent's state (the agent itself has no HTTP port). |
+| Implementation | `monitoring/prometheus/prometheus.yml`; `monitoring/prometheus/rules/nvda.yml` with NvdaApiDown, NvdaApiNotReady, NvdaDataQualityFailure, NvdaDriftDetected, NvdaRetrainFailed, NvdaSubmissionFailures; `monitoring/prometheus/tests/nvda_rules_test.yml` (promtool rule unit tests); `monitoring/alertmanager/alertmanager.yml` with `slack_configs.api_url_file: /run/secrets/slack_webhook_url` (Compose secret from git-ignored `secrets/slack_webhook_url.txt`); Grafana datasource and dashboard provisioning (`monitoring/grafana/`, dashboard uid `nvda-overview`, 9 panels); Grafana admin password from the `grafana_admin_password` secret file (`GF_SECURITY_ADMIN_PASSWORD__FILE`). CI job `monitoring-config` runs `promtool check config`, `promtool test rules` and `amtool check-config` from the pinned images. |
+| Alternatives | Webhook in an env variable (visible in `docker inspect`); a separate metrics port on the agent (duplicates state the API already exports); Grafana alerting instead of Alertmanager (the assignment names Alertmanager). |
+| Tests | `tests/unit/monitoring/test_monitoring_config.py`: every metric in rules and dashboard is exported, required alerts exist, the webhook is read only from the secret file and no Slack webhook pattern is in any tracked file, monitoring ports bind to 127.0.0.1 and images are digest-pinned; promtool and amtool in CI. |
+| What could go wrong | Without `secrets/slack_webhook_url.txt` the alertmanager service cannot start (Compose secret missing): the owner must create it. A Slack outage loses notifications but not alerts (visible in Alertmanager). |
+| Evidence | Live: Prometheus targets nvda-api and prometheus UP, 6 rules loaded, Grafana dashboard provisioned with 9 panels. Real Slack delivery: test alert NvdaGate8DeliveryTest (fingerprint 7c3310a55669c6cf) posted 2026-12-05T08:22:07Z; Alertmanager `alertmanager_notifications_total{integration="slack"}` 1 and failed 0; webhook appears 0 times in the logs (`evidence/monitoring/slack_delivery.json`). |
+| Status | Proposed; real Slack delivery demonstrated. |

@@ -178,6 +178,25 @@ The agent checks input drift on every processed event and retrains in the backgr
 - **Promotion**: every candidate is registered as an immutable `nvda-vN` (hash verified, reloaded, smoke prediction); only a passing one is activated (atomic `active.json`, `history.jsonl` action `PROMOTE`). Roll back with `registry.rollback`. The `agent` service mounts the model store read-write; the api stays read-only.
 - **Evidence**: `agent_events.jsonl` actions `DRIFT_CHECK`, `RETRAIN_REQUESTED`, `TRAIN`, `QUALITY_CHECK`, `PROMOTE` or `REJECT`; metrics `nvda_drift_detected` and `nvda_model_retrains_total{outcome}`. With `MLFLOW_TRACKING_URI` set, each candidate training is also one MLflow run; otherwise the candidate manifest is the lineage record.
 
+## Monitoring and alerts
+| Service | URL (localhost only) | Notes |
+|---|---|---|
+| Prometheus | http://127.0.0.1:9090 | scrapes `api:8000/metrics`; rules in `monitoring/prometheus/rules/nvda.yml` |
+| Alertmanager | http://127.0.0.1:9093 | routes every alert to Slack `#nvda-alerts` |
+| Grafana | http://127.0.0.1:3000 | user `admin`, password from `secrets/grafana_admin_password.txt`; dashboard "NVDA Market Intelligence" |
+
+Alerts: NvdaApiDown, NvdaApiNotReady, NvdaDataQualityFailure, NvdaDriftDetected, NvdaRetrainFailed, NvdaSubmissionFailures.
+
+Secrets (git-ignored, one line each, created by the owner):
+- `secrets/slack_webhook_url.txt`: the Slack Incoming Webhook. Alertmanager reads it with `api_url_file`; it is never in config, env, logs or Git.
+- `secrets/grafana_admin_password.txt`: any strong password.
+
+Check the configs exactly as CI does:
+```bash
+docker run --rm --entrypoint promtool -v "$PWD/monitoring/prometheus:/etc/prometheus:ro" prom/prometheus:v3.5.0 check config /etc/prometheus/prometheus.yml
+docker run --rm --entrypoint promtool -v "$PWD/monitoring/prometheus:/etc/prometheus:ro" -w /etc/prometheus/tests prom/prometheus:v3.5.0 test rules nvda_rules_test.yml
+```
+
 ## Configuration
 Every variable is documented in [.env.example](.env.example). The contract variables are
 `ROLL_NO`, `DATA_MODE`, `DATASET_PATH`, `MARKET_API_URL`, `MARKET_API_TOKEN`, `SESSION_ID`,

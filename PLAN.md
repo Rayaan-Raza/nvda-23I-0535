@@ -29,8 +29,8 @@ only after the owner replies `APPROVE GATE N`.
 | 4 | `feat/mlflow-lifecycle` | MLflow (Postgres backend), runs, artifacts, manifest, champion pointer | ✅ approved, merged as PR #4 |
 | 5 | `feat/fastapi-contract` | 5 student endpoints, Pydantic schemas, Prometheus metrics | ✅ approved, merged as PR #5 |
 | 6 | `feat/replay-agent` | Mock API, state machine, outbox, retries, receipts, evidence, offline guard | ✅ approved, merged as PR #6 |
-| 7 | `feat/drift-retraining` | PSI and performance drift, episodes, retrain, quality gate, promote, reject, rollback | 🔄 in review |
-| 8 | `feat/observability-slack` | Prometheus, Grafana, Alertmanager→Slack, real alert delivery | ⏳ |
+| 7 | `feat/drift-retraining` | PSI and performance drift, episodes, retrain, quality gate, promote, reject, rollback | ✅ approved, merged as PR #7 |
+| 8 | `feat/observability-slack` | Prometheus, Grafana, Alertmanager→Slack, real alert delivery | 🔄 in review (Slack delivery demonstrated) |
 | 9 | `ci/docker-compose-ghcr` (part 1) | Compose hardening: health, limits, volumes, restart persistence | ⏳ |
 | 10 | `ci/docker-compose-ghcr` (part 2) | Multi-arch GHCR publish on `main`, deploy workflow | ⏳ (evidence comes from the post-merge run) |
 | 11 | `feat/kubernetes-bonus` | Minikube, probes, scaling (only after Gates 0–10) | ⏳ |
@@ -137,5 +137,5 @@ No paid resources without explicit approval. Details are in DECISIONS.md D-005.
 | 2026-12-05 | 6 | Agent ledger, outbox and runtime_config in SQLite on the state volume instead of Postgres | Same transactional unique constraint and restart guarantees with no network hop in the submission path; identical behaviour in tests (D-016, D-017) | Owner ("APPROVE GATE 6", 2026-12-05) |
 | 2026-12-05 | 6 | Mock market server and docs written by parallel subagents | Owner instruction to use subagents to speed up Gate 6 | Owner |
 | 2026-12-05 | 6 | SQLite ledger deviation (D-016, D-017) approved | Owner replied `APPROVE GATE 6` after the Gate 6 review; PR #6 merged as d85befa | Owner |
-| 2026-12-05 | 7 | Drift reference is the 250 visible feature rows just before the current 60-row window, not a reference window stored with the deployed model (plan 5.2) | Replay bars (2025 prices) and the 2013-2018 training data are different regimes (risk R1); a stored training reference would flag drift on every event (D-018) | Pending owner approval at Gate 7 review |
-| 2026-12-05 | 7 | Performance and bias monitor (matured Brier, signed calibration error, plan 5.2) deferred; only input drift triggers retraining | Scope kept to input drift at Gate 7; the quality gate still compares Brier on matured labels before any promotion (D-018) | Pending owner approval at Gate 7 review |
+| 2026-12-05 | 7 | Drift reference is the 250 visible feature rows just before the current 60-row window, not a reference window stored with the deployed model (plan 5.2) | Replay bars (2025 prices) and the 2013-2018 training data are different regimes (risk R1); a stored training reference would flag drift on every event (D-018) | Owner ("APPROVE GATE 7", 2026-12-05) |
+| 2026-12-05 | 7 | Performance and bias monitor (matured Brier, signed calibration error, plan 5.2) deferred; only input drift triggers retraining | Scope kept to input drift at Gate 7; the quality gate still compares Brier on matured labels before any promotion (D-018) | Owner ("APPROVE GATE 7", 2026-12-05) |

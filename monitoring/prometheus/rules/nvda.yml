@@ -1,0 +1,41 @@
+groups:
+  - name: nvda
+    rules:
+      - alert: NvdaApiDown
+        expr: up{job="nvda-api"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "NVDA student API is not being scraped"
+          description: "Prometheus cannot scrape api:8000/metrics for 1 minute."
+      - alert: NvdaApiNotReady
+        expr: nvda_api_ready == 0
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "No verified model is being served"
+          description: "/ready has reported not-ready for 5 minutes."
+      - alert: NvdaDataQualityFailure
+        expr: increase(nvda_data_validation_failures_total[15m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "Market bars failed validation"
+          description: "{{ $value }} validation failure(s) in 15 minutes; the agent abstained with INVALID_DATA."
+      - alert: NvdaDriftDetected
+        expr: nvda_drift_detected == 1
+        labels: {severity: warning}
+        annotations:
+          summary: "Input drift detected (PSI policy D-018)"
+          description: "Confirmed drift starts an alert episode and automatic retraining."
+      - alert: NvdaRetrainFailed
+        expr: increase(nvda_model_retrains_total{outcome="failed"}[1h]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "A drift-triggered retraining failed"
+          description: "The incumbent keeps serving; the episode retries automatically."
+      - alert: NvdaSubmissionFailures
+        expr: increase(nvda_submission_failures_total[15m]) > 0
+        labels: {severity: critical}
+        annotations:
+          summary: "Prediction submission failed"
+          description: "{{ $value }} submission failure(s) in 15 minutes."

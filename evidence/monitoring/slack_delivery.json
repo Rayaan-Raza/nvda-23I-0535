@@ -1,0 +1,20 @@
+{
+  "test": "Gate 8 real Slack delivery",
+  "alertname": "NvdaGate8DeliveryTest",
+  "severity": "info",
+  "alert_fingerprint": "7c3310a55669c6cf",
+  "posted_to_alertmanager_at_utc": "2026-12-05T08:22:07Z",
+  "alertmanager_post_http_status": 200,
+  "receiver": "slack",
+  "channel": "#nvda-alerts",
+  "alertmanager_metrics_after_delivery": {
+    "alertmanager_notifications_total{integration=\"slack\"}": 1,
+    "alertmanager_notification_requests_total{integration=\"slack\"}": 1,
+    "alertmanager_notification_requests_failed_total{integration=\"slack\"}": 0,
+    "alertmanager_notifications_failed_total{integration=\"slack\"} (all reasons)": 0
+  },
+  "webhook_occurrences_in_alertmanager_logs": 0,
+  "webhook_source": "Compose secret /run/secrets/slack_webhook_url (git-ignored secrets/slack_webhook_url.txt); URL not recorded here",
+  "screenshot": "owner to add a redacted screenshot of the #nvda-alerts message if required",
+  "owner_confirmation": "Owner confirmed in the session on 2026-12-05: \"yes i got the message on slack\""
+}
