@@ -146,6 +146,14 @@ def test_dotenv_and_raw_data_are_git_ignored() -> None:
         assert git("check-ignore", "-q", path).returncode == 0, f"{path} is not ignored"
 
 
+def test_source_and_test_files_are_never_git_ignored() -> None:
+    """A broad ignore rule (for example `models/`) once matched the source package."""
+    code = [p for d in ("src", "tests") for p in (ROOT / d).rglob("*.py")]
+    rel = [p.relative_to(ROOT).as_posix() for p in code]
+    ignored = [f for f in rel if git("check-ignore", "-q", "--no-index", f).returncode == 0]
+    assert not ignored, f"code files matched by .gitignore: {ignored}"
+
+
 def test_no_secret_or_data_files_are_tracked() -> None:
     forbidden = re.compile(r"(^|/)\.env$|\.pem$|\.key$|(^|/)id_(rsa|ed25519)|\.csv$")
     offenders = [f for f in tracked_files() if forbidden.search(f)]
