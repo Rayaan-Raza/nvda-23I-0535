@@ -37,7 +37,8 @@ data/interim/
 # --- Models / experiment state (stored in MLflow and volumes, not Git) -----------
 mlruns/
 mlartifacts/
-models/
+# Anchored: only a root-level models/ dir; src/**/models and tests/**/models are code.
+/models/
 *.joblib
 *.pkl
 

@@ -23,3 +23,29 @@ stages:
       - data/processed/nvda.csv
       - data/manifests/nvda_dataset_manifest.json:
           cache: false   # small JSON, committed to Git for review
+  evaluate:
+    desc: >-
+      Causal features, next-session labels, walk-forward model comparison on the
+      development rows (logreg C tuned there), then one look at the chronological
+      holdout against the instructor's rolling UP-rate baseline.
+    cmd: >-
+      python -m nvda_market_intelligence.models.evaluate
+      --data data/processed/nvda.csv
+      --report reports/evaluation/evaluation_report.json
+      --metrics reports/evaluation/metrics.json
+      --summary reports/evaluation/summary.md
+    deps:
+      - data/processed/nvda.csv
+      - src/nvda_market_intelligence/features/build.py
+      - src/nvda_market_intelligence/features/labels.py
+      - src/nvda_market_intelligence/models/candidates.py
+      - src/nvda_market_intelligence/models/metrics.py
+      - src/nvda_market_intelligence/models/evaluate.py
+    outs:
+      - reports/evaluation/evaluation_report.json:
+          cache: false
+      - reports/evaluation/summary.md:
+          cache: false
+    metrics:
+      - reports/evaluation/metrics.json:
+          cache: false

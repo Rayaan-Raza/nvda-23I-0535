@@ -24,8 +24,8 @@ only after the owner replies `APPROVE GATE N`.
 |---:|---|---|---|
 | 0 | none | Scope, environment and hosting inventory | ✅ approved 2026-12-05 |
 | 1 | `docs/plan-decisions` | Plan, decisions, secure skeleton, config, basic CI | ✅ approved, merged as PR #1 |
-| 2 | `feat/data-validation-dvc` | NVDA ingestion and validation, two DVC versions, manifest | 🔄 in review |
-| 3 | `feat/features-model-evaluation` | Causal features and labels, walk-forward evaluation, baseline vs LR vs challenger | ⏳ |
+| 2 | `feat/data-validation-dvc` | NVDA ingestion and validation, two DVC versions, manifest | ✅ approved, merged as PR #2 |
+| 3 | `feat/features-model-evaluation` | Causal features and labels, walk-forward evaluation, baseline vs LR vs challenger | 🔄 in review |
 | 4 | `feat/mlflow-lifecycle` | MLflow (Postgres backend), runs, artifacts, manifest, champion pointer | ⏳ |
 | 5 | `feat/fastapi-contract` | 5 student endpoints, Pydantic schemas, Prometheus metrics | ⏳ |
 | 6 | `feat/replay-agent` | Mock API, state machine, outbox, retries, receipts, evidence, offline guard | ⏳ |
@@ -126,3 +126,5 @@ No paid resources without explicit approval. Details are in DECISIONS.md D-005.
 | 2026-12-05 | 1→2 | Merged branches are no longer deleted | Owner instruction: "do not waste time on deleting branches" | Owner |
 | 2026-12-05 | 2 | The root `.gitignore` no longer ignores `data/raw/` and `data/processed/`; DVC manages per-directory `.gitignore` files | DVC skipped `.dvc` files under git-ignored directories, so `dvc push` silently omitted the raw CSV (found during the build, fixed before any snapshot was committed) | Engineering fix (D-006) |
 | 2026-12-05 | 2 | Dependency audit split into runtime (zero ignores) and tooling (one scoped ignore) | diskcache CVE-2025-69872 has no fix; DVC is mandatory | Owner (D-012) |
+| 2026-12-05 | 3 | logreg C is tuned on development folds from a fixed grid instead of being fixed at 0.1 | With C=0.1, logreg lost to both baselines in CV; the holdout was not consulted | Owner (D-013) |
+| 2026-12-05 | 3 | Root `.gitignore` rule `models/` anchored to `/models/` | It silently hid `src/.../models/` and `tests/unit/models/` from Git and ruff; a hygiene test now guards this | Engineering fix |

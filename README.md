@@ -31,7 +31,8 @@ The api and agent are separate containers built from one image. All state lives 
 |---|---|
 | `docs/NVDA_MLOPS_ENGINEERING_EXECUTION_PLAN.md` | Original plan of record |
 | `PLAN.md`, `DECISIONS.md` | Execution status and ADRs |
-| `src/nvda_market_intelligence/` | Application package (`config.py` so far) |
+| `src/nvda_market_intelligence/` | Application package: `config`, `data` (ingest/validate), `features` (labels, causal features), `models` (candidates, metrics, evaluation) |
+| `reports/evaluation/` | Generated Gate 3 evaluation report, summary and DVC metrics |
 | `tests/` | `unit`, `contract`, `integration`, `chaos` suites |
 | `.github/workflows/ci.yml` | CI on push and pull request |
 | `prompts.jsonl`, `docs/prompts/` | AI-assistance log (assignment requirement) |
@@ -68,6 +69,13 @@ Later gates will add `docker compose up --build -d`, `make test` and `make train
   uv run dvc pull                                                   # current version
   uv run dvc get . data/processed/nvda.csv --rev data-v1 -o nvda_v1.csv  # any version
   ```
+
+## Features and model evaluation
+- **Target:** `y[t] = 1` iff `close[t+1] > close[t]`; ties are DOWN; the newest bar has no label.
+- **Features:** 15 causal, scale-free columns (returns, range, gap, volatility, close/SMA, relative volume), so the 2021 and 2024 splits do not move them (DECISIONS.md D-007).
+- **Protocol:** chronological 80/20 split, expanding walk-forward CV on the first 80%, logreg C tuned there, holdout scored once (D-013).
+- **Run it:** `uv run dvc repro evaluate` (or `uv run python -m nvda_market_intelligence.models.evaluate --data data/processed/nvda.csv --report ... --metrics ... --summary ...`).
+- **Result on data-v2:** see [reports/evaluation/summary.md](reports/evaluation/summary.md). The selected logreg (C=1e-4) scores holdout Brier 0.2463 vs 0.2499 for the instructor's rolling baseline. The signal is weak and the report says so.
 
 ## Configuration
 Every variable is documented in [.env.example](.env.example). The contract variables are
