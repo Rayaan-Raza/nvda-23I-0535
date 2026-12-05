@@ -1,0 +1,201 @@
+{
+  "tracking_uri": "http://127.0.0.1:5050",
+  "experiment": {
+    "name": "nvda-next-session-direction",
+    "id": "1"
+  },
+  "runs": [
+    {
+      "run_id": "6463a1204c644d16b4c92200b80c687c",
+      "run_name": "nvda-v1 (data-v1)",
+      "status": "FINISHED",
+      "start_time_ms": 1796455719543,
+      "end_time_ms": 1796455720597,
+      "artifact_uri": "mlflow-artifacts:/1/6463a1204c644d16b4c92200b80c687c/artifacts",
+      "params": {
+        "C": "0.001",
+        "as_of": "2017-02-07",
+        "data_version": "data-v1",
+        "feature_schema_version": "nvda-features/1.0",
+        "holdout_frac": "0.2",
+        "logreg_c_grid": "[0.0001, 0.001, 0.01, 0.1, 1.0]",
+        "min_train_rows": "250",
+        "model_family": "logreg",
+        "n_features": "15",
+        "n_folds": "5",
+        "train_rows": "986",
+        "train_start_date": "2013-03-11",
+        "trained_through": "2017-02-07",
+        "trained_through_rule": "max_label_observation_date"
+      },
+      "metrics": {
+        "cv_mean_brier.baseline_up_rate": 0.24940123456790123,
+        "cv_mean_brier.hgb": 0.2592752131201549,
+        "cv_mean_brier.instructor_rolling_baseline": 0.25280278643129106,
+        "cv_mean_brier.logreg": 0.24941983314605407,
+        "fold_brier.baseline_up_rate": 0.24703703703703705,
+        "fold_brier.hgb": 0.2468236814583868,
+        "fold_brier.instructor_rolling_baseline": 0.24924125514403292,
+        "fold_brier.logreg": 0.24725270686598455,
+        "holdout_accuracy.baseline_up_rate": 0.5939086294416244,
+        "holdout_accuracy.hgb": 0.5329949238578681,
+        "holdout_accuracy.instructor_rolling_baseline": 0.5634517766497462,
+        "holdout_accuracy.logreg": 0.5888324873096447,
+        "holdout_balanced_accuracy.baseline_up_rate": 0.5,
+        "holdout_balanced_accuracy.hgb": 0.5080128205128205,
+        "holdout_balanced_accuracy.instructor_rolling_baseline": 0.4921474358974359,
+        "holdout_balanced_accuracy.logreg": 0.49572649572649574,
+        "holdout_brier.baseline_up_rate": 0.24129300620417374,
+        "holdout_brier.hgb": 0.25730124462955606,
+        "holdout_brier.instructor_rolling_baseline": 0.24612521150592215,
+        "holdout_brier.logreg": 0.2462252038210112,
+        "holdout_brier_skill.selected": -0.00040626604026972046,
+        "holdout_log_loss.baseline_up_rate": 0.6756349724570374,
+        "holdout_log_loss.hgb": 0.7097202077395924,
+        "holdout_log_loss.instructor_rolling_baseline": 0.6857299753639803,
+        "holdout_log_loss.logreg": 0.6857274806526944,
+        "logreg_c_cv_brier.C_0.0001": 0.24945798143729875,
+        "logreg_c_cv_brier.C_0.001": 0.24941983314605407,
+        "logreg_c_cv_brier.C_0.01": 0.25124662669565984,
+        "logreg_c_cv_brier.C_0.1": 0.2568296161715101,
+        "logreg_c_cv_brier.C_1.0": 0.26038819157489934
+      },
+      "tags": {
+        "data_sha256": "4f32dd795f7c8461dcae31b92011f9fd0009e8954c9dba4c927345a803221f11",
+        "data_version": "data-v1",
+        "dvc_rev": "3d807e133a209dcc8adbbcedc353dd3f03794e54",
+        "feature_schema_sha256": "197c91084c9eff3f942262d02581c073e6128cd5e008aa2784cbefb31f8c2b0c",
+        "git_dirty": "False",
+        "git_sha": "94b4ab6b9862edf30ac3988767ede65c200ebfd8",
+        "model_sha256": "fecab964802f1664b8106c46d746f26fc1d5aaabcb9c4be53a340689ff21d6c9",
+        "model_version": "nvda-v1",
+        "previous_model_version": "None",
+        "serving": "superseded by nvda-v2",
+        "trained_through": "2017-02-07"
+      },
+      "artifacts": [
+        {
+          "path": "model/model.joblib",
+          "bytes": 1809
+        },
+        {
+          "path": "provenance/activation.json",
+          "bytes": 266
+        },
+        {
+          "path": "provenance/coefficients.json",
+          "bytes": 336
+        },
+        {
+          "path": "provenance/environment.json",
+          "bytes": 208
+        },
+        {
+          "path": "provenance/evaluation_report.json",
+          "bytes": 23814
+        },
+        {
+          "path": "provenance/manifest.json",
+          "bytes": 3122
+        }
+      ],
+      "model_artifact_sha256_downloaded": "fecab964802f1664b8106c46d746f26fc1d5aaabcb9c4be53a340689ff21d6c9"
+    },
+    {
+      "run_id": "c7c1e324c3324f49aacb67834673b6a0",
+      "run_name": "nvda-v2 (data-v2)",
+      "status": "FINISHED",
+      "start_time_ms": 1796455730792,
+      "end_time_ms": 1796455731756,
+      "artifact_uri": "mlflow-artifacts:/1/c7c1e324c3324f49aacb67834673b6a0/artifacts",
+      "params": {
+        "C": "0.0001",
+        "as_of": "2018-02-07",
+        "data_version": "data-v2",
+        "feature_schema_version": "nvda-features/1.0",
+        "holdout_frac": "0.2",
+        "logreg_c_grid": "[0.0001, 0.001, 0.01, 0.1, 1.0]",
+        "min_train_rows": "250",
+        "model_family": "logreg",
+        "n_features": "15",
+        "n_folds": "5",
+        "train_rows": "1238",
+        "train_start_date": "2013-03-11",
+        "trained_through": "2018-02-07",
+        "trained_through_rule": "max_label_observation_date"
+      },
+      "metrics": {
+        "cv_mean_brier.baseline_up_rate": 0.25094294294294295,
+        "cv_mean_brier.hgb": 0.26209583948030024,
+        "cv_mean_brier.instructor_rolling_baseline": 0.25165765765765763,
+        "cv_mean_brier.logreg": 0.24873185322411753,
+        "fold_brier.baseline_up_rate": 0.2562837837837838,
+        "fold_brier.hgb": 0.2661967816387783,
+        "fold_brier.instructor_rolling_baseline": 0.25428303303303307,
+        "fold_brier.logreg": 0.24743188858667106,
+        "holdout_accuracy.baseline_up_rate": 0.5685483870967742,
+        "holdout_accuracy.hgb": 0.5161290322580645,
+        "holdout_accuracy.instructor_rolling_baseline": 0.5403225806451613,
+        "holdout_accuracy.logreg": 0.5685483870967742,
+        "holdout_balanced_accuracy.baseline_up_rate": 0.5,
+        "holdout_balanced_accuracy.hgb": 0.47869026314045204,
+        "holdout_balanced_accuracy.instructor_rolling_baseline": 0.4886988798303175,
+        "holdout_balanced_accuracy.logreg": 0.5,
+        "holdout_brier.baseline_up_rate": 0.24551971326164876,
+        "holdout_brier.hgb": 0.26083613030606145,
+        "holdout_brier.instructor_rolling_baseline": 0.24989471326164878,
+        "holdout_brier.logreg": 0.24628856391660636,
+        "holdout_brier_skill.selected": 0.014430674814903566,
+        "holdout_log_loss.baseline_up_rate": 0.6841679899200651,
+        "holdout_log_loss.hgb": 0.7179591941185912,
+        "holdout_log_loss.instructor_rolling_baseline": 0.693096669013522,
+        "holdout_log_loss.logreg": 0.6857121722563493,
+        "logreg_c_cv_brier.C_0.0001": 0.24873185322411753,
+        "logreg_c_cv_brier.C_0.001": 0.24902586155233072,
+        "logreg_c_cv_brier.C_0.01": 0.25248331465284174,
+        "logreg_c_cv_brier.C_0.1": 0.2591612735909468,
+        "logreg_c_cv_brier.C_1.0": 0.2622716858495583
+      },
+      "tags": {
+        "data_sha256": "7d6111d0d9ec78b6b310038e1a65dd78ac76769dde5d3c96e46cdef531e17d48",
+        "data_version": "data-v2",
+        "dvc_rev": "313f5400d9a9519afec58c3cb8e935092da6cc7b",
+        "feature_schema_sha256": "197c91084c9eff3f942262d02581c073e6128cd5e008aa2784cbefb31f8c2b0c",
+        "git_dirty": "False",
+        "git_sha": "94b4ab6b9862edf30ac3988767ede65c200ebfd8",
+        "model_sha256": "16dfb004a3843b9f0147089860baa180de00ad87596d87bd6ec89fae25d021cd",
+        "model_version": "nvda-v2",
+        "previous_model_version": "nvda-v1",
+        "serving": "active",
+        "trained_through": "2018-02-07"
+      },
+      "artifacts": [
+        {
+          "path": "model/model.joblib",
+          "bytes": 1809
+        },
+        {
+          "path": "provenance/activation.json",
+          "bytes": 261
+        },
+        {
+          "path": "provenance/coefficients.json",
+          "bytes": 330
+        },
+        {
+          "path": "provenance/environment.json",
+          "bytes": 208
+        },
+        {
+          "path": "provenance/evaluation_report.json",
+          "bytes": 23157
+        },
+        {
+          "path": "provenance/manifest.json",
+          "bytes": 3066
+        }
+      ],
+      "model_artifact_sha256_downloaded": "16dfb004a3843b9f0147089860baa180de00ad87596d87bd6ec89fae25d021cd"
+    }
+  ]
+}

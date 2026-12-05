@@ -25,8 +25,8 @@ only after the owner replies `APPROVE GATE N`.
 | 0 | none | Scope, environment and hosting inventory | ✅ approved 2026-12-05 |
 | 1 | `docs/plan-decisions` | Plan, decisions, secure skeleton, config, basic CI | ✅ approved, merged as PR #1 |
 | 2 | `feat/data-validation-dvc` | NVDA ingestion and validation, two DVC versions, manifest | ✅ approved, merged as PR #2 |
-| 3 | `feat/features-model-evaluation` | Causal features and labels, walk-forward evaluation, baseline vs LR vs challenger | 🔄 in review |
-| 4 | `feat/mlflow-lifecycle` | MLflow (Postgres backend), runs, artifacts, manifest, champion pointer | ⏳ |
+| 3 | `feat/features-model-evaluation` | Causal features and labels, walk-forward evaluation, baseline vs LR vs challenger | ✅ approved ("Skip, go to Gate 4"), merged as PR #3 |
+| 4 | `feat/mlflow-lifecycle` | MLflow (Postgres backend), runs, artifacts, manifest, champion pointer | 🔄 in review |
 | 5 | `feat/fastapi-contract` | 5 student endpoints, Pydantic schemas, Prometheus metrics | ⏳ |
 | 6 | `feat/replay-agent` | Mock API, state machine, outbox, retries, receipts, evidence, offline guard | ⏳ |
 | 7 | `feat/drift-retraining` | PSI and performance drift, episodes, retrain, quality gate, promote, reject, rollback | ⏳ |
@@ -127,4 +127,7 @@ No paid resources without explicit approval. Details are in DECISIONS.md D-005.
 | 2026-12-05 | 2 | The root `.gitignore` no longer ignores `data/raw/` and `data/processed/`; DVC manages per-directory `.gitignore` files | DVC skipped `.dvc` files under git-ignored directories, so `dvc push` silently omitted the raw CSV (found during the build, fixed before any snapshot was committed) | Engineering fix (D-006) |
 | 2026-12-05 | 2 | Dependency audit split into runtime (zero ignores) and tooling (one scoped ignore) | diskcache CVE-2025-69872 has no fix; DVC is mandatory | Owner (D-012) |
 | 2026-12-05 | 3 | logreg C is tuned on development folds from a fixed grid instead of being fixed at 0.1 | With C=0.1, logreg lost to both baselines in CV; the holdout was not consulted | Owner (D-013) |
+| 2026-12-05 | 3→4 | Two Gate 3 review items skipped: a real-data 5-session audit table and bootstrap confidence intervals | Owner: "Skip, go to Gate 4" (time) | Owner |
+| 2026-12-05 | 4 | MLflow server uses its own small image instead of the app image | The app image does not exist until Gate 9; hash-locked requirements keep it auditable | Engineering choice |
+| 2026-12-05 | 4 | MLflow UI host port is configurable (`MLFLOW_HOST_PORT`, default 5000, still 127.0.0.1 only) | Port 5000 was taken by another local container | Engineering fix |
 | 2026-12-05 | 3 | Root `.gitignore` rule `models/` anchored to `/models/` | It silently hid `src/.../models/` and `tests/unit/models/` from Git and ruff; a hygiene test now guards this | Engineering fix |

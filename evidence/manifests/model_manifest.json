@@ -1,0 +1,107 @@
+{
+  "code": {
+    "git_dirty": false,
+    "git_sha": "94b4ab6b9862edf30ac3988767ede65c200ebfd8"
+  },
+  "created_at_utc": "2026-12-05T07:28:50Z",
+  "data": {
+    "bars": 1259,
+    "data_version": "data-v2",
+    "dvc_rev": "313f5400d9a9519afec58c3cb8e935092da6cc7b",
+    "first_date": "2013-02-08",
+    "last_date": "2018-02-07",
+    "path": "data/processed/nvda.csv",
+    "sha256": "7d6111d0d9ec78b6b310038e1a65dd78ac76769dde5d3c96e46cdef531e17d48"
+  },
+  "environment": {
+    "joblib": "1.6.0",
+    "mlflow-skinny": "3.18.0",
+    "numpy": "2.5.5",
+    "pandas": "3.1.2",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.16",
+    "scikit-learn": "1.9.1",
+    "scipy": "1.18.1"
+  },
+  "feature_columns": [
+    "ret_1",
+    "ret_2",
+    "ret_5",
+    "ret_10",
+    "intraday_ret",
+    "range_pct",
+    "close_loc",
+    "gap",
+    "vol_5",
+    "vol_10",
+    "vol_20",
+    "sma_ratio_5",
+    "sma_ratio_10",
+    "sma_ratio_20",
+    "rel_volume_20"
+  ],
+  "feature_schema_sha256": "197c91084c9eff3f942262d02581c073e6128cd5e008aa2784cbefb31f8c2b0c",
+  "feature_schema_version": "nvda-features/1.0",
+  "mlflow": {
+    "artifact_path": "model/model.joblib",
+    "experiment": "nvda-next-session-direction",
+    "run_id": "c7c1e324c3324f49aacb67834673b6a0",
+    "tracking_uri": "http://127.0.0.1:5050"
+  },
+  "model": {
+    "C": 0.0001,
+    "model_family": "logreg"
+  },
+  "model_bytes": 1809,
+  "model_path": "versions/nvda-v2/model.joblib",
+  "model_sha256": "16dfb004a3843b9f0147089860baa180de00ad87596d87bd6ec89fae25d021cd",
+  "model_version": "nvda-v2",
+  "schema": "nvda-model-manifest/1.0",
+  "serialization": "joblib (pickle protocol 5); hash verified before load",
+  "trained_through": "2018-02-07",
+  "training": {
+    "as_of": "2018-02-07",
+    "down_labels": 568,
+    "max_feature_date": "2018-02-06",
+    "max_label_observation_date": "2018-02-07",
+    "rows": 1238,
+    "train_start_date": "2013-03-11",
+    "trained_through": "2018-02-07",
+    "trained_through_rule": "max_label_observation_date",
+    "up_labels": 670
+  },
+  "validation": {
+    "cv_mean_brier": {
+      "baseline_up_rate": 0.25094294294294295,
+      "hgb": 0.26209583948030024,
+      "instructor_rolling_baseline": 0.25165765765765763,
+      "logreg": 0.24873185322411753
+    },
+    "holdout_dates": [
+      "2017-02-13",
+      "2018-02-06"
+    ],
+    "holdout_instructor_baseline": {
+      "accuracy": 0.5403225806451613,
+      "balanced_accuracy": 0.4886988798303175,
+      "brier": 0.24989471326164878,
+      "coverage": 1.0,
+      "log_loss": 0.693096669013522,
+      "n": 248
+    },
+    "holdout_selected": {
+      "accuracy": 0.5685483870967742,
+      "balanced_accuracy": 0.5,
+      "brier": 0.24628856391660636,
+      "coverage": 1.0,
+      "log_loss": 0.6857121722563493,
+      "n": 248
+    },
+    "holdout_skill_vs_instructor_baseline": {
+      "brier_skill": 0.014430674814903566,
+      "rubric_skill_points": 0.02886134962980713
+    },
+    "protocol": "chronological 80/20; 5-fold expanding walk-forward CV on development rows",
+    "selected_model": "logreg"
+  }
+}

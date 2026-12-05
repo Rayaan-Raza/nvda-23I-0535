@@ -155,3 +155,8 @@ jobs:
           uv run pip-audit -r "${RUNNER_TEMP}/requirements-tooling.txt" \
             --require-hashes --disable-pip --progress-spinner off --strict \
             --ignore-vuln GHSA-w8v5-vhqr-4h9v
+
+      - name: Audit MLflow server image dependencies (hash-locked; zero ignores)
+        run: |
+          uv run pip-audit -r docker/mlflow/requirements.txt \
+            --require-hashes --disable-pip --progress-spinner off --strict
