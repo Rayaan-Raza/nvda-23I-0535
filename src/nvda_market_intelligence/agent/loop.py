@@ -24,11 +24,18 @@ from typing import Any, Final
 import httpx
 import pandas as pd
 
-from nvda_market_intelligence.agent.decide import Decision, decide
+from nvda_market_intelligence.agent.decide import Decision, _frame, decide
 from nvda_market_intelligence.agent.evidence import EvidenceLog
 from nvda_market_intelligence.agent.ledger import Ledger, OutboxRow
 from nvda_market_intelligence.config import Settings
 from nvda_market_intelligence.contracts import AgentAction, AgentState, ReasonCode
+from nvda_market_intelligence.lifecycle import retrain as R
+from nvda_market_intelligence.lifecycle.drift import (
+    DriftReport,
+    EpisodeState,
+    advance_episode,
+    check_drift,
+)
 from nvda_market_intelligence.lifecycle.registry import LoadedModel, ModelRegistry, RegistryError
 from nvda_market_intelligence.market.client import (
     Attempt,
@@ -44,6 +51,7 @@ log = logging.getLogger(__name__)
 
 RUNTIME_URL_KEY: Final = "market_api_url"
 LEDGER_FILENAME: Final = "agent_ledger.sqlite3"
+EPISODE_KEY: Final = "drift_episode"
 MAX_EVIDENCE_BYTES: Final = 64 * 1024
 RECOVERY_SECONDS: Final = 30.0  # bound on one recovery pass for a PENDING row
 EVENT_FALLBACK_SECONDS: Final = 60.0  # when the session gives no usable deadline
@@ -79,7 +87,10 @@ class Agent:
         self._sleep = sleep
         self._clock = clock
         self._model_version: str | None = None
+        self._drift = False
         self.stop_event = threading.Event()
+        self._retrain_lock = threading.Lock()
+        self.retrain_thread: threading.Thread | None = None
 
     # ------------------------------------------------------------------ plumbing
     def _default_client(self, base_url: str) -> MarketClient:
@@ -104,7 +115,7 @@ class Agent:
             "roll_no": self.roll_no,
             "state": state,
             "model_version": self._model_version,
-            "drift_detected": False,
+            "drift_detected": self._drift,
             **extra,
         }
         if action is not None:
@@ -278,6 +289,86 @@ class Agent:
             )
         return result.outcome
 
+    def _drift_check(self, bars: list[dict[str, Any]]) -> DriftReport:
+        try:
+            report = check_drift(_frame(bars))
+        except Exception as exc:  # monitoring must never block a prediction
+            log.error("drift check failed: %s", exc)
+            report = DriftReport("ERROR")
+        if report.status in ("OK", "DRIFT"):
+            self._drift = report.drift
+            self.store.set_drift(report.drift)
+        return report
+
+    def _episode(
+        self,
+        report: DriftReport,
+        bars: list[dict[str, Any]],
+        as_of: str,
+        model: LoadedModel | None,
+        ids: dict[str, Any],
+    ) -> None:
+        raw = self.ledger.get_config(EPISODE_KEY)
+        ep = EpisodeState.from_dict(json.loads(raw) if raw else None)
+        new, should_retrain = advance_episode(ep, report, str(ids["event_id"]))
+        self.ledger.set_config(EPISODE_KEY, json.dumps(ep.to_dict()), set_by="agent")
+        if new:
+            self._event(
+                AgentAction.RETRAIN_REQUESTED,
+                "REQUESTED",
+                details={"episode_id": ep.episode_id, "drifted": list(report.drifted_features)},
+                **ids,
+            )
+        if should_retrain:
+            self.start_retrain(_frame(bars), as_of, model, ids, ep)
+
+    def start_retrain(
+        self,
+        frame: pd.DataFrame,
+        as_of: str,
+        model: LoadedModel | None,
+        ids: dict[str, Any],
+        ep: EpisodeState,
+    ) -> bool:
+        """Train in a background thread so polling and submission never wait."""
+        if not self._retrain_lock.acquire(blocking=False):
+            return False  # one retrain at a time
+
+        def work() -> None:
+            try:
+                self._event(AgentAction.TRAIN, "STARTED", details={"as_of": as_of}, **ids)
+                try:
+                    result = R.retrain(frame, self.registry, model, as_of=as_of)
+                except Exception as exc:
+                    log.exception("retraining failed")
+                    result = R.RetrainResult(R.FAILED, [f"{type(exc).__name__}: {exc}"])
+                details = result.to_dict()
+                if result.outcome == R.BLOCKED:
+                    self._event(AgentAction.TRAIN, R.BLOCKED, details=details, **ids)
+                else:
+                    self._event(AgentAction.QUALITY_CHECK, result.outcome, details=details, **ids)
+                    action = (
+                        AgentAction.PROMOTE if result.outcome == R.PROMOTED else AgentAction.REJECT
+                    )
+                    self._event(action, result.outcome, details=details, **ids)
+                    self.store.count_retrain(
+                        {"PROMOTED": "promoted", "REJECTED": "rejected"}.get(
+                            result.outcome, "failed"
+                        )
+                    )
+                ep.state = (
+                    result.outcome if result.outcome != R.FAILED else "BLOCKED_INSUFFICIENT_LABELS"
+                )
+                self.ledger.set_config(EPISODE_KEY, json.dumps(ep.to_dict()), set_by="agent")
+                if result.outcome == R.PROMOTED:
+                    self._model()
+            finally:
+                self._retrain_lock.release()
+
+        self.retrain_thread = threading.Thread(target=work, name="retrain", daemon=True)
+        self.retrain_thread.start()
+        return True
+
     def recover_pending(self) -> None:
         """Restart recovery: resend PENDING rows byte-for-byte to the URL they were sent to."""
         for row in self.ledger.pending_predictions():
@@ -352,6 +443,8 @@ class Agent:
             details={"n_bars": len(bars), "snapshot": snap.name},
             base_url=base_url,
         )
+        report = self._drift_check(bars)
+        model = self._model()
         decision = decide(
             bars,
             roll_no=self.roll_no,
@@ -359,7 +452,8 @@ class Agent:
             event_id=event_id,
             as_of=str(session["as_of"]),
             target_date=session.get("next_session"),
-            model=self._model(),
+            model=model,
+            drift_detected=report.drift,
         )
         payload = encode_payload(decision.payload)
         try:
@@ -370,6 +464,10 @@ class Agent:
         outcome = self._submit(row, deadline)
         if outcome is Outcome.ACCEPTED:
             self.store.observe_latency(max(0.0, self._clock() - started))
+        # Monitoring and retraining only after the prediction is on its way.
+        ids = {"session_id": session_id, "event_id": event_id, "base_url": base_url}
+        self._event(AgentAction.DRIFT_CHECK, report.status, details=report.to_dict(), **ids)
+        self._episode(report, bars, str(session["as_of"]), model, ids)
 
     def step(self) -> float | None:
         """One poll cycle. Returns seconds to wait, or None when the session is over."""
