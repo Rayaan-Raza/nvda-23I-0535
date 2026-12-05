@@ -1,0 +1,44 @@
+{
+  "demonstration": "Drift detected -> automatic retraining -> promotion, delivered to Slack (Gate 9, for the instructor)",
+  "SIMULATION": "Input bars are the real dev CSV rows 0-1099 with sessions 1020-1099 deliberately amplified (5x moves and ranges, 4x volume) to force a controlled shift (plan 5.2 allows a simulated shift to verify the detector). This is NOT evidence of market predictability.",
+  "mock_session_id": "drift-demo",
+  "drift_check_first_event_psi": {
+    "ret_1": 0.978614,
+    "vol_20": 5.330278,
+    "range_pct": 3.741125,
+    "rel_volume_20": 0.42404
+  },
+  "timeline_utc": [
+    [
+      "2026-12-05T08:36:13Z",
+      "RETRAIN_REQUESTED",
+      "drift confirmed on 2 consecutive events (PSI >= 0.25 on >= 2 features)"
+    ],
+    [
+      "2026-12-05T08:36:13Z",
+      "TRAIN",
+      "STARTED in a background thread; predictions kept flowing"
+    ],
+    [
+      "2026-12-05T08:38:19Z",
+      "QUALITY_CHECK",
+      "PROMOTED: candidate nvda-v3 Brier 0.25363540610812324 vs incumbent nvda-v1 0.2564129882554517 on the same last 60 matured rows"
+    ],
+    [
+      "2026-12-05T08:38:19Z",
+      "PROMOTE",
+      "nvda-v3 activated in the (scratch) model store; /agent/status reports it"
+    ]
+  ],
+  "predictions_during_drift": "10 accepted, all drift_detected=true, status PREDICTED (no DRIFT_UNSAFE abstention, D-018)",
+  "prometheus_alerts_firing": [
+    "NvdaDriftDetected",
+    "NvdaModelRetrained{outcome=promoted}"
+  ],
+  "slack": {
+    "channel": "#nvda-alerts",
+    "alertmanager_notifications_total_slack_since_restart": 2
+  },
+  "known_issue": "MLflow lineage for nvda-v3 was not recorded (mlflow_run_id null): the MLflow container was restart-looping under the new Gate 9 cpu/mem limit during training. The limit was removed for mlflow and it is healthy again; retrain lineage is in the candidate manifest.",
+  "model_store": "scratch copy with nvda-v1 active (the repo models/ pointer is unchanged)"
+}

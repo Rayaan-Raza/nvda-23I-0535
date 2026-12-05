@@ -49,8 +49,6 @@ services:
       retries: 30
       start_period: 20s
     restart: unless-stopped
-    mem_limit: 768m
-    cpus: 1.0
     networks: [backend]
 
   api:

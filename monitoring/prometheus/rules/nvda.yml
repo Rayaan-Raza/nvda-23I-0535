@@ -39,3 +39,9 @@ groups:
         annotations:
           summary: "Prediction submission failed"
           description: "{{ $value }} submission failure(s) in 15 minutes."
+      - alert: NvdaModelRetrained
+        expr: increase(nvda_model_retrains_total{outcome=~"promoted|rejected"}[1h]) > 0
+        labels: {severity: info}
+        annotations:
+          summary: "Drift-triggered retraining finished: {{ $labels.outcome }}"
+          description: "The candidate went through the frozen quality gate (D-018); outcome {{ $labels.outcome }}."
