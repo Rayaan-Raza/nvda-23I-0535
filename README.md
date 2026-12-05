@@ -226,6 +226,45 @@ A saved URL is stored in the ledger's `runtime_config` (it survives restarts), a
 
 Precedence: URL saved through the window > `MARKET_API_URL` > unset. When unset in replay mode, the agent state is `NOT_CONFIGURED` and `/ready` returns 503 with reason "market API URL not configured". A `PENDING` envelope is still retried against the URL it was first sent to.
 
+## Live deployment (Render)
+**URL: <https://nvda-23i-0535.onrender.com/>**
+
+One free Render web service runs the API and the agent in a single container (`render.yaml`, `docker/render/Dockerfile`, `docker/render/start.sh`). Render redeploys it on every commit to `main`. Owner setup steps are in [docs/deploy-render.md](docs/deploy-render.md).
+
+### What the instructor can open (no login)
+| URL | Shows |
+|---|---|
+| [`/`](https://nvda-23i-0535.onrender.com/) | URL window: set the instructor API base URL (needs the admin token) |
+| [`/health`](https://nvda-23i-0535.onrender.com/health) | Liveness and `roll_no` `23I-0535` |
+| [`/ready`](https://nvda-23i-0535.onrender.com/ready) | 200 when the model is loaded. In replay mode, 503 with reason "market API URL not configured" until a URL is set |
+| [`/prediction/latest`](https://nvda-23i-0535.onrender.com/prediction/latest) | Last PREDICTED or ABSTAINED envelope (404 before the first decision) |
+| [`/agent/status`](https://nvda-23i-0535.onrender.com/agent/status) | Agent state, session, last event and model version |
+| [`/config/market-api`](https://nvda-23i-0535.onrender.com/config/market-api) | Active instructor API URL and where it came from (never the token) |
+| [`/metrics`](https://nvda-23i-0535.onrender.com/metrics) | Prometheus metrics (text) |
+
+There is no Swagger UI (`/docs` is disabled).
+
+### Modes
+- **Offline (default):** the agent makes one decision on the baked NVDA dataset and exits; the API keeps serving that result. It never contacts the instructor API.
+- **Replay:** the agent polls the instructor API, validates bars, checks drift, predicts or abstains, submits each event once and delivers evidence. If it exits, `start.sh` restarts it after 15 s.
+
+### Testing against the instructor's API
+1. **Owner, once:** in the Render dashboard → service → **Environment**, set `DATA_MODE=replay`, `MARKET_API_TOKEN` and `SESSION_ID` (issued by the instructor), then save. Render redeploys. `MARKET_API_URL` can stay empty.
+2. **Owner:** send the instructor the `CONFIG_ADMIN_TOKEN` privately (Render generated it; it is on the same Environment page). Never put it in the repo, an issue or a public channel.
+3. **Instructor:** open <https://nvda-23i-0535.onrender.com/> and enter the API base URL **without** `/v1` (for example `https://<instructor-host>`) and the admin token, then **Save**. The service probes `GET <url>/v1/session` with the student token first; a 422 means the URL was unreachable or rejected, and the old URL stays active. The same with curl:
+   ```bash
+   curl -X PUT https://nvda-23i-0535.onrender.com/config/market-api \
+     -H "Authorization: Bearer $CONFIG_ADMIN_TOKEN" -H "Content-Type: application/json" \
+     -d '{"market_api_url": "https://<instructor-host>"}'
+   ```
+4. **Instructor:** check `/ready` (now 200), then watch `/agent/status` and `/prediction/latest` as sessions open. Submissions, receipts and agent events arrive on the instructor's side at `/v1/predictions` and `/v1/agent-events`.
+
+### Free-plan limits
+- **Sleep:** the service sleeps after 15 minutes without traffic; the first request then takes about a minute. The `render-keepalive` workflow pings it every 10 minutes when the repository variable `RENDER_URL` is set, but GitHub may delay scheduled runs.
+- **No persistent disk:** the ledger, outbox, receipts, evidence, the saved URL and promoted models reset on every restart and deploy (the baked model is restored). After a restart, set the URL again in the window (or set `MARKET_API_URL` in the dashboard). Do not merge to `main` during the replay week, because every merge redeploys.
+- **512 MB RAM, shared CPU:** drift-triggered retraining may be slow or run out of memory.
+- **No monitoring here:** Prometheus, Grafana, Alertmanager→Slack and MLflow run only in the local Compose stack ([Running with Compose](#running-with-compose)). Slack alert evidence is in `evidence/monitoring/`.
+
 ## Running with Compose
 ```bash
 make init                     # creates missing git-ignored secret files (random Postgres and Grafana passwords, a Slack placeholder)
