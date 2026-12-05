@@ -272,3 +272,30 @@ def test_offline_mode_never_touches_the_network(world, monkeypatch) -> None:
     assert decision.envelope.status.value in ("PREDICTED", "ABSTAINED")
     assert agent.ledger.pending_predictions() == []
     agent.close()
+
+
+def test_confirmed_drift_requests_one_retrain_without_blocking_prediction(
+    world, monkeypatch
+) -> None:
+    from nvda_market_intelligence.agent import loop
+    from nvda_market_intelligence.lifecycle.drift import DriftReport
+
+    monkeypatch.setattr(loop, "check_drift", lambda _frame: DriftReport("DRIFT", {}, ("ret_1",)))
+    m, a = world["market"], world["agent"]()
+    for _ in range(3):
+        m.open_event()
+        a.step()
+        if a.retrain_thread is not None:
+            a.retrain_thread.join(timeout=30)
+    accepted = list(m.state()["accepted_predictions"].values())
+    assert len(accepted) == 3
+    assert all(r["payload"]["drift_detected"] is True for r in accepted)
+    events = _lines(world["tmp"] / "evidence" / "agent_events.jsonl")
+    actions = [e["action"] for e in events]
+    assert actions.count("DRIFT_CHECK") == 3
+    assert actions.count("RETRAIN_REQUESTED") == 1
+    train = [e for e in events if e["action"] == "TRAIN" and e["outcome"] != "STARTED"]
+    # 300-301 visible bars cannot supply 250 training + 60 evaluation rows: blocked, retried.
+    assert train and all(e["outcome"] == "BLOCKED_INSUFFICIENT_LABELS" for e in train)
+    status = json.loads((world["tmp"] / "state" / "agent_status.json").read_text())
+    assert status["drift_detected"] is True

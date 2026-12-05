@@ -89,7 +89,7 @@ services:
     volumes:
       - state:/state                                   # ledger, outbox, runtime config, API state
       - evidence:/evidence                             # predictions/agent_events/agent_receipts JSONL
-      - ${MODEL_DIR_HOST:-./models}:/models:ro
+      - ${MODEL_DIR_HOST:-./models}:/models            # rw: drift retraining registers and promotes (D-018)
       - ${DATA_DIR_HOST:-./data/processed}:/data:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import pathlib,sys; sys.exit(not pathlib.Path('/state/agent_status.json').exists())"]
