@@ -344,6 +344,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--manifest-out", type=Path, help="also copy the manifest here (evidence)")
     parser.add_argument("--no-activate", action="store_true")
     args = parser.parse_args(argv)
+    # MLflow prints a non-ASCII run summary; a legacy Windows console code page
+    # would turn that into a crash after training. Force UTF-8 output.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     if not args.tracking_uri:
         parser.error("MLflow tracking URI required (--tracking-uri or MLFLOW_TRACKING_URI)")
