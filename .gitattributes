@@ -15,3 +15,7 @@
 
 # PowerShell scripts run only on Windows.
 *.ps1      text eol=crlf
+
+# The original execution plan is preserved byte-for-byte as the plan of record.
+# Its trailing double spaces are intentional Markdown hard line breaks.
+docs/NVDA_MLOPS_ENGINEERING_EXECUTION_PLAN.md whitespace=-blank-at-eol
