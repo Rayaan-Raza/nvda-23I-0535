@@ -529,7 +529,7 @@ Add health checks and `depends_on: condition: service_healthy` where supported. 
 
 ### 7.1 Instructor-hosted endpoints
 
-The base URL is supplied later as `MARKET_API_URL` and must not include `/v1`.
+The base URL is supplied later as `MARKET_API_URL` and must not include `/v1`. In deployment the instructor can also enter it at runtime through the API URL window (section 8.5), which overrides the env var.
 
 | Method/path | Purpose | Student behaviour |
 |---|---|---|
@@ -701,6 +701,39 @@ Provision the dashboard from files so it is reproducible:
 Alertmanager must send a real message to an approved Slack destination/workspace. Configure alerts for actionable data-quality and drift conditions plus critical service failures. A test alert must be sent and its delivery evidence retained (timestamp, alert fingerprint, sanitized response or screenshot). The webhook itself must never be committed or printed.
 
 If the user does not have a Slack destination, obtain the instructor-approved Slack test access before lab day or ask whether a personal test workspace is acceptable. Slack is mandatory; do not replace it with email or console logs without instructor approval.
+
+### 8.5 Instructor API URL entry window (deployment)
+
+When the instructor opens the deployed student service in a browser, a small modal window must pop up asking for the instructor API URL. The URL the instructor enters becomes the base URL the agent uses for every central call: `GET /v1/session`, `GET /v1/bars`, `POST /v1/predictions` and `POST /v1/agent-events`. This lets the instructor point a running deployment at their own market server without SSH access, editing `.env` or restarting containers.
+
+This is a single-purpose configuration window, not a customer UI; it does not change the "no UI" scope in Gate 5.
+
+**Behaviour:**
+
+1. `GET /` serves one small static HTML page. On load it calls `GET /config/market-api`. If no URL is configured, the modal opens automatically; if one is configured, the page shows the active URL with a **Change** button that reopens the modal.
+2. The modal has one field, **Instructor API URL**, plus **Save** and **Cancel**. Placeholder text: `https://<instructor-host>` (base URL, without `/v1`).
+3. **Save** sends `PUT /config/market-api` with `{ "market_api_url": "<url>" }`.
+4. The server normalises and validates the URL before accepting it:
+   - scheme must be `https` (`http` allowed only for `localhost`/`127.0.0.1` in offline/mock testing);
+   - strip trailing `/` and reject a URL that ends in `/v1` (the contract in 7.1 says the base URL excludes it);
+   - no credentials, query string or fragment in the URL;
+   - reachability probe: `GET <url>/v1/session` with the bearer token must return 200 and a parseable session body within a short timeout. On failure, the modal shows the error (HTTP status or "unreachable") and the old URL stays active.
+5. On success the URL is stored in Postgres (`runtime_config` table: `key`, `value`, `set_at_utc`, `set_by`, `previous_value`), so it survives container restarts. The modal closes and shows "Saved — agent will use this URL from the next poll."
+6. The agent reads the active URL from `runtime_config` at the start of every poll cycle. Precedence: value saved through the window > `MARKET_API_URL` env var > unset (replay mode then waits in a `NOT_CONFIGURED` state, reported by `/ready` as 503 and by `/agent/status`, instead of crashing).
+7. **No switch mid-event.** If an event is `OPEN` and its envelope is already persisted in the outbox, the change takes effect after that event's submission finishes. A pending envelope is always retried against the URL it was first sent to, so one event never has receipts from two servers.
+8. Every change is written as an evidence event (`action: CONFIG_CHANGE`, details: old URL, new URL, probe result) to `agent_events.jsonl` and, once the new URL works, to the central `/v1/agent-events`. Add metric `nvda_market_api_config_changes_total`.
+
+**Token handling:** the bearer token stays in `MARKET_API_TOKEN` (env/secret). The modal never displays it, and `GET /config/market-api` never returns it. If the instructor also needs to supply a token, add an optional password-type field that is write-only: it is stored encrypted or in the secret store, never logged and never echoed back.
+
+**Security (this endpoint can redirect the agent's predictions):**
+
+- `PUT /config/market-api` requires an admin token (`CONFIG_ADMIN_TOKEN` env var, shared with the instructor out of band) or HTTP basic auth in front of the API; `GET /` and the read-only `GET /config/market-api` may stay open.
+- Serve it only over TLS when exposed beyond localhost (see 16.2); rate-limit the `PUT`.
+- Never log the full request headers.
+
+**Environment additions** (`.env.example`): `CONFIG_ADMIN_TOKEN=` and `ALLOW_RUNTIME_API_URL=true` (set `false` to disable the window and use only `MARKET_API_URL`).
+
+**Tests:** modal page loads; `PUT` without admin token → 401; `/v1`-suffixed, non-https, and unreachable URLs rejected with the old URL kept; a valid URL persists across `docker compose restart`; the agent's next poll goes to the new URL; a pending outbox envelope is still retried against its original URL; config changes appear in `agent_events.jsonl`.
 
 ---
 
@@ -1106,8 +1139,9 @@ What happens if this gate fails? What is the fallback?
 - Restart preserves model, database ledger, pending outbox, receipts, evidence and metrics state as configured.
 - Compose uses no committed secrets.
 - Clean shutdown with `docker compose down` keeps named volumes.
+- Instructor API URL window (section 8.5): modal opens on `GET /` when no URL is set; an unauthenticated `PUT` is rejected; a valid URL survives restart and the agent's next poll goes to it.
 
-**Human review:** run the exact evaluator commands; inspect `docker compose ps`, service logs and volume list; reboot/restart test; verify port exposure.
+**Human review:** open the deployed `GET /` in a browser, enter the mock server URL in the modal, and confirm the agent switches to it; run the exact evaluator commands; inspect `docker compose ps`, service logs and volume list; reboot/restart test; verify port exposure.
 
 **Failure alternatives:**
 - Memory exhaustion: cap Grafana/Prometheus retention, reduce worker concurrency, lower Postgres buffers and disable nonessential services only after documenting an approved fallback. Do not remove mandatory components.
@@ -1379,6 +1413,8 @@ Recommended default:
 - Outbound HTTPS (443): required for instructor API, Slack, GHCR and package access.
 
 No inbound port is needed for the agent to poll the instructor API. If the instructor explicitly needs access to the student API, request the exact requirement and expose only the necessary endpoint with authentication and TLS.
+
+The instructor API URL window (section 8.5) does need the instructor to reach `GET /` from a browser. Expose only the student API through a TLS reverse proxy (e.g. Caddy with automatic HTTPS) and require `CONFIG_ADMIN_TOKEN` for `PUT /config/market-api`. Grafana, Prometheus, MLflow and Postgres stay internal.
 
 ### 16.3 Local laptop fallback
 

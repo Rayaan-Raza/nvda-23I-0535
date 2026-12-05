@@ -26,8 +26,8 @@ only after the owner replies `APPROVE GATE N`.
 | 1 | `docs/plan-decisions` | Plan, decisions, secure skeleton, config, basic CI | ✅ approved, merged as PR #1 |
 | 2 | `feat/data-validation-dvc` | NVDA ingestion and validation, two DVC versions, manifest | ✅ approved, merged as PR #2 |
 | 3 | `feat/features-model-evaluation` | Causal features and labels, walk-forward evaluation, baseline vs LR vs challenger | ✅ approved ("Skip, go to Gate 4"), merged as PR #3 |
-| 4 | `feat/mlflow-lifecycle` | MLflow (Postgres backend), runs, artifacts, manifest, champion pointer | 🔄 in review |
-| 5 | `feat/fastapi-contract` | 5 student endpoints, Pydantic schemas, Prometheus metrics | ⏳ |
+| 4 | `feat/mlflow-lifecycle` | MLflow (Postgres backend), runs, artifacts, manifest, champion pointer | ✅ approved, merged as PR #4 |
+| 5 | `feat/fastapi-contract` | 5 student endpoints, Pydantic schemas, Prometheus metrics | 🔄 in review |
 | 6 | `feat/replay-agent` | Mock API, state machine, outbox, retries, receipts, evidence, offline guard | ⏳ |
 | 7 | `feat/drift-retraining` | PSI and performance drift, episodes, retrain, quality gate, promote, reject, rollback | ⏳ |
 | 8 | `feat/observability-slack` | Prometheus, Grafana, Alertmanager→Slack, real alert delivery | ⏳ |
@@ -131,3 +131,5 @@ No paid resources without explicit approval. Details are in DECISIONS.md D-005.
 | 2026-12-05 | 4 | MLflow server uses its own small image instead of the app image | The app image does not exist until Gate 9; hash-locked requirements keep it auditable | Engineering choice |
 | 2026-12-05 | 4 | MLflow UI host port is configurable (`MLFLOW_HOST_PORT`, default 5000, still 127.0.0.1 only) | Port 5000 was taken by another local container | Engineering fix |
 | 2026-12-05 | 3 | Root `.gitignore` rule `models/` anchored to `/models/` | It silently hid `src/.../models/` and `tests/unit/models/` from Git and ruff; a hygiene test now guards this | Engineering fix |
+| 2026-12-05 | 5 | Model store bind-mounted read-only into the api container for this gate | Training inside the deployment (`make train`) and the model-store named volume arrive at Gate 9 | Engineering choice |
+| 2026-12-05 | 5 | Docs updated by a parallel background agent while code is written | Owner instruction to avoid end-of-gate delay | Owner |

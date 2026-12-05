@@ -1,5 +1,6 @@
 # NVDA Market Intelligence: Docker Compose stack (grows gate by gate; see PLAN.md).
 # Gate 4: PostgreSQL (MLflow backend) and the MLflow tracking server.
+# Gate 5: the student API on 127.0.0.1:8000.
 # Only localhost ports are published. Secrets come from files under ./secrets/
 # (git-ignored); see README "MLflow and model lifecycle".
 name: nvda
@@ -48,6 +49,29 @@ services:
     restart: unless-stopped
     networks: [backend]
 
+  api:
+    build:
+      context: .
+      dockerfile: docker/app/Dockerfile
+    image: nvda-app:dev
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      STATE_DIR: /state
+      MODEL_DIR: /models
+    volumes:
+      - state:/state:ro                                # written only by the agent (Gate 6)
+      - ${MODEL_DIR_HOST:-./models}:/models:ro         # Gate 9 moves this to a named volume
+    ports:
+      - "127.0.0.1:8000:8000"
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    restart: unless-stopped
+    networks: [backend]
+
 secrets:
   postgres_password:
     file: ./secrets/postgres_password.txt
@@ -55,6 +79,7 @@ secrets:
 volumes:
   pgdata:
   mlflow-artifacts:
+  state:
 
 networks:
   backend:
