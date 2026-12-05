@@ -15,5 +15,6 @@
   },
   "webhook_occurrences_in_alertmanager_logs": 0,
   "webhook_source": "Compose secret /run/secrets/slack_webhook_url (git-ignored secrets/slack_webhook_url.txt); URL not recorded here",
-  "screenshot": "owner to add a redacted screenshot of the #nvda-alerts message if required"
+  "screenshot": "owner to add a redacted screenshot of the #nvda-alerts message if required",
+  "owner_confirmation": "Owner confirmed in the session on 2026-12-05: \"yes i got the message on slack\""
 }
