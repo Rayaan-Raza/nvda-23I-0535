@@ -92,16 +92,16 @@ After the replay freeze, decisions marked *frozen* must not change.
 | Grading effect | Replay coverage (4) and evidence delivery depend on uptime. |
 
 ## D-006 DVC remote that the evaluator can actually reach
-**[R]/[A] · Proposed (Gate 2)**
+**[R] · Accepted (Gate 2, owner chose the in-repo remote 2026-12-05)**
 
 | Field | |
 |---|---|
 | Problem | A `.dvc` pointer alone does not make the data retrievable. |
 | Why needed | The rubric includes "reproducible DVC versions (3)". |
-| Implementation (proposed) | A DVC *local* remote directory committed inside this public repo, so `git clone && dvc pull` works with no credentials. Total size is about 30 MB, well under GitHub limits. The alternative is a DagsHub remote. |
+| Implementation | DVC remote `inrepo` → `dvc-remote/` (path relative to `.dvc/`), committed to this public repo, so `git clone && dvc pull` works with no credentials. Objects are marked `binary` in `.gitattributes` so Git never rewrites their bytes. DVC analytics are disabled. Size: raw 29.6 MB + v1 43.6 KB + v2 55.4 KB. |
 | Alternatives | An S3 or Google Drive remote (needs credentials, so the evaluator cannot read it); the CSV in plain Git (no versioning semantics). |
 | Why this | Zero accounts and verifiable retrieval. |
-| What could go wrong | Repository size; whether the instructor accepts an in-repo remote (open question). |
+| What could go wrong | Repository size. Whether the instructor accepts an in-repo remote (open question). Found while building: DVC silently skips `.dvc` files under git-ignored directories, so the root `.gitignore` must not ignore `data/raw/`. DVC now writes the per-directory `.gitignore` files. |
 | Tests | G2: delete the cache, run `dvc pull`, and the hashes match for v1 and v2. |
 | Grading effect | Data pipeline (10). |
 
@@ -160,3 +160,32 @@ After the replay freeze, decisions marked *frozen* must not change.
 | What could go wrong | Scanner false positives. These are triaged and documented, never silenced wholesale. |
 | Tests | The CI run on every PR. |
 | Grading effect | GitHub Actions tests and build (5); config and secret hygiene (2). |
+
+## D-011 Data snapshot versioning policy (v1 → v2)
+**[M]/[R] · Accepted (Gate 2, owner approved 2026-12-05)**
+
+| Field | |
+|---|---|
+| Problem | The assignment requires an initial and a *changed* DVC snapshot that are meaningful, not an arbitrary edit. |
+| Why needed | Rubric: "reproducible DVC versions (3)". The MLflow initial and subsequent runs (Gate 4) need distinct data versions. |
+| Implementation | One DVC stage, `prepare`, writes the same path, `data/processed/nvda.csv`. The only difference between versions is `params.yaml: snapshot.through`. **v1** (`data-v1`, label v1) covers bars through 2017-02-07: 1,007 rows, sha256 `4f32dd79…1f11`. It is the initial data release. **v2** (`data-v2`) is the full history through 2018-02-07: 1,259 rows (+252 sessions), sha256 `7d6111d0…7d48`. v1 is a byte-exact prefix of v2, so the release appended sessions and changed no earlier bar. Each version is committed with its `dvc.lock` and manifest and has an annotated tag. The raw CSV is a separate immutable DVC-tracked file. |
+| Alternatives | Raw → normalized (two different datasets, not two versions of one). A schema-only change (gives the subsequent model no new data). An arbitrary edit (rejected by the brief). |
+| Why this | It models real incremental data arrival, links the DVC versions to the initial and subsequent MLflow runs, and is reproducible with `dvc repro` from the immutable source. |
+| What could go wrong | Line-ending translation breaking hashes. This was found and fixed: the manifest is now written with LF, `*.csv` is `-text` and remote objects are `binary`. Tags could be missing in a shallow clone; CI fetches full history and tags. |
+| Tests | `tests/integration/test_dvc_snapshots.py`: `dvc get --rev data-v1/v2` from a fresh clone matches each manifest's sha256; v2 appends exactly 252 rows; `dvc status` clean; rebuild reproduces the committed hash; values equal the source rows exactly. |
+| Grading effect | Data pipeline and versioning (10). Provides the data lineage for the MLflow runs (Gate 4). |
+
+## D-012 Dependency vulnerability triage: diskcache (CVE-2025-69872)
+**[R] · Accepted (Gate 2, owner approved 2026-12-05)**
+
+| Field | |
+|---|---|
+| Problem | `pip-audit` reports PYSEC-2026-2447 / CVE-2025-69872 / GHSA-w8v5-vhqr-4h9v in `diskcache 5.6.3`. diskcache unpickles cache entries, so an attacker who can write to the cache directory can execute code. |
+| Why needed | The audit must stay a blocking check. DVC is mandatory, and every DVC 3.x release depends on `diskcache` via `dvc-data`. 5.6.3 is the latest release and no fix exists. |
+| Implementation | DVC lives in its own dependency group and never ships in the runtime image (enforced by `tests/unit/test_dependency_policy.py` using the `uv.lock` closure). CI audits the **runtime** set with zero ignores, and the **dev+dvc tooling** set with exactly one scoped `--ignore-vuln GHSA-w8v5-vhqr-4h9v`. Any other finding fails the job. |
+| Alternatives | Leave CI red until upstream fixes it (blocks the project indefinitely). Run DVC outside the lockfile (hides the finding and weakens reproducibility). |
+| Why this | Honest, narrowly scoped triage. The shipped artefact is audited strictly. |
+| What could go wrong | The cache directory being writable by an attacker on the dev machine or CI runner. That is a single-user laptop and an ephemeral GitHub runner, so an attacker would already need local write access. |
+| Tests | The `dependency-audit` CI job (two steps); the dependency-policy unit tests. |
+| Review trigger | Remove the ignore as soon as `diskcache` or `dvc-data` ships a fix. Re-check at every gate. |
+| Grading effect | Config/secret hygiene and CI checks (DevOps 15). |
