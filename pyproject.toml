@@ -8,7 +8,10 @@ license = { text = "Proprietary - academic coursework" }
 authors = [{ name = "Rayaan" }]
 # Runtime dependencies are added gate by gate (data, ML, MLflow, API, agent),
 # so each PR's dependency changes can be reviewed in isolation.
-dependencies = []
+dependencies = [
+    "numpy>=2.5.5",
+    "pandas>=3.1.2",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -23,9 +26,12 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]
+dvc = [
+    "dvc==3.67.1",
+]
 
 [tool.uv]
-default-groups = ["dev"]
+default-groups = ["dev", "dvc"]
 
 # ---------------------------------------------------------------------------
 [tool.ruff]

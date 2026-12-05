@@ -23,8 +23,8 @@ only after the owner replies `APPROVE GATE N`.
 | Gate | Branch | Scope | Status |
 |---:|---|---|---|
 | 0 | none | Scope, environment and hosting inventory | ✅ approved 2026-12-05 |
-| 1 | `docs/plan-decisions` | Plan, decisions, secure skeleton, config, basic CI | 🔄 in review |
-| 2 | `feat/data-validation-dvc` | NVDA ingestion and validation, two DVC versions, manifest | ⏳ |
+| 1 | `docs/plan-decisions` | Plan, decisions, secure skeleton, config, basic CI | ✅ approved, merged as PR #1 |
+| 2 | `feat/data-validation-dvc` | NVDA ingestion and validation, two DVC versions, manifest | 🔄 in review |
 | 3 | `feat/features-model-evaluation` | Causal features and labels, walk-forward evaluation, baseline vs LR vs challenger | ⏳ |
 | 4 | `feat/mlflow-lifecycle` | MLflow (Postgres backend), runs, artifacts, manifest, champion pointer | ⏳ |
 | 5 | `feat/fastapi-contract` | 5 student endpoints, Pydantic schemas, Prometheus metrics | ⏳ |
@@ -56,14 +56,14 @@ The per-gate test list is in §6.
 ## 4. Corrections and conflicts (README vs plan) and how they were resolved
 | # | Issue | Resolution | Status |
 |---|---|---|---|
-| C1 | The README says the CSV has exactly 6 columns, but the supplied file has 7 columns and 505 tickers | Filter to NVDA and emit the contractual 6-column `nvda.csv` (`DATASET_PATH`) | Instructor to confirm the file |
+| C1 | The README says the CSV has exactly 6 columns, but the supplied file has 7 columns and 505 tickers | Filter to NVDA and emit the contractual 6-column `nvda.csv` (`DATASET_PATH`) | ✅ Resolved 2026-12-05: owner confirmed the 505-ticker file is the intended dataset |
 | C2 | `trained_through` prose ("including labels") vs worked example (`as_of−1`) | Default to the prose definition and store both dates in the manifest. Switch before the freeze if the instructor says so | **Open (instructor)** |
 | C3 | The README requires CI "on push"; the plan only had PR CI | CI runs on `push` and `pull_request` | Done (Gate 1) |
 | C4 | The env template mentions "drift/gate config", but criteria must be frozen | Thresholds live in a versioned policy module, not in env | Gate 7 |
 | C5 | GitHub does not let a solo owner approve their own PR | Protect `main` (PR plus green CI, no force-push). Approvals are recorded in chat and in PR comments | Needs owner's yes |
 | C6 | `evidence/` must be in the repo, but replay evidence arrives after the freeze | Export sanitized evidence in a commit that touches only `evidence/` | **Open (instructor)** |
 | C7 | Slack destination | The README allows the instructor's workspace or the student's own. A project workspace is used | Owner set it up |
-| C8 | 11 branches for 13 gates | See the §2 map. `release/final-submission` was added for Gate 12 | Proposed |
+| C8 | 11 branches for 13 gates | See the §2 map. `release/final-submission` was added for Gate 12 | Accepted with Gate 0 |
 | C9 | The plan's §20 "blockers" section is stale (no Docker/gh) | Superseded by §3 above | Done |
 
 ## 5. Risks added at Gate 0
@@ -123,3 +123,6 @@ No paid resources without explicit approval. Details are in DECISIONS.md D-005.
 |---|---|---|---|---|
 | 2026-12-05 | 1 | Added branch `release/final-submission` (12th branch) | Gate 12 must follow Gate 11, and the k8s work must not mix with the freeze | Proposed in the Gate 0 report, approved with it |
 | 2026-12-05 | 0 | The owner authorized the agent to merge PRs once checks pass and the gate review is posted. Progression still waits for `APPROVE GATE N` | Owner instruction | Owner |
+| 2026-12-05 | 1→2 | Merged branches are no longer deleted | Owner instruction: "do not waste time on deleting branches" | Owner |
+| 2026-12-05 | 2 | The root `.gitignore` no longer ignores `data/raw/` and `data/processed/`; DVC manages per-directory `.gitignore` files | DVC skipped `.dvc` files under git-ignored directories, so `dvc push` silently omitted the raw CSV (found during the build, fixed before any snapshot was committed) | Engineering fix (D-006) |
+| 2026-12-05 | 2 | Dependency audit split into runtime (zero ignores) and tooling (one scoped ignore) | diskcache CVE-2025-69872 has no fix; DVC is mandatory | Owner (D-012) |

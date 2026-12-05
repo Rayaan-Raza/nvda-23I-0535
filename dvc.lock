@@ -1,0 +1,40 @@
+schema: '2.0'
+stages:
+  prepare:
+    cmd: python -m nvda_market_intelligence.data.build --source 
+      data/raw/all_stocks_5yr.csv --output data/processed/nvda.csv --manifest 
+      data/manifests/nvda_dataset_manifest.json --params params.yaml
+    deps:
+    - path: data/raw/all_stocks_5yr.csv
+      hash: md5
+      md5: 6d2f3f2529cf6d8b443c8f4beee5638b
+      size: 29580549
+    - path: src/nvda_market_intelligence/data/build.py
+      hash: md5
+      md5: ef44c4c11417d8bd06c9867e323e2bac
+      size: 3943
+    - path: src/nvda_market_intelligence/data/ingest.py
+      hash: md5
+      md5: 0cfcebafe041f3fd43bc8d05b216aef7
+      size: 8433
+    - path: src/nvda_market_intelligence/data/schema.py
+      hash: md5
+      md5: 6f1bbe183c40a38ce1b2c5206551d244
+      size: 745
+    - path: src/nvda_market_intelligence/data/validate.py
+      hash: md5
+      md5: e668922a16072a27d4f5b731587e1465
+      size: 7012
+    params:
+      params.yaml:
+        snapshot.label: v2
+        snapshot.through:
+    outs:
+    - path: data/manifests/nvda_dataset_manifest.json
+      hash: md5
+      md5: b0af1591c55b81c7ba1ba096266fb7dd
+      size: 1985
+    - path: data/processed/nvda.csv
+      hash: md5
+      md5: 42b763422347afac23e5491c4f9b03a7
+      size: 55415

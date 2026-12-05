@@ -50,6 +50,25 @@ uv run pytest
 ```
 Later gates will add `docker compose up --build -d`, `make test` and `make train`.
 
+## Data and versioning (DVC)
+- **Source:** `data/raw/all_stocks_5yr.csv`, the instructor's 505-ticker file (sha256 `6aea253c…16cf`), tracked immutably by DVC.
+- **Pipeline:** `dvc repro` runs the `prepare` stage in `dvc.yaml`:
+  1. Filter `Name == "NVDA"` *before* any shift.
+  2. Sort by date (stable).
+  3. Validate against the README rules. Any violation aborts the stage; nothing is repaired.
+  4. Write the six-column `data/processed/nvda.csv` and `data/manifests/nvda_dataset_manifest.json` (hashes, profile, validation report, code hash).
+- **Versions:** both are tagged in Git.
+
+  | Tag | Cutoff | Rows | nvda.csv sha256 |
+  |---|---|---:|---|
+  | `data-v1` | through 2017-02-07 | 1,007 | `4f32dd79…1f11` |
+  | `data-v2` | full, through 2018-02-07 | 1,259 | `7d6111d0…7d48` |
+- **Retrieval:** no credentials needed. The DVC remote (`dvc-remote/`) is committed in this repo.
+  ```bash
+  uv run dvc pull                                                   # current version
+  uv run dvc get . data/processed/nvda.csv --rev data-v1 -o nvda_v1.csv  # any version
+  ```
+
 ## Configuration
 Every variable is documented in [.env.example](.env.example). The contract variables are
 `ROLL_NO`, `DATA_MODE`, `DATASET_PATH`, `MARKET_API_URL`, `MARKET_API_TOKEN`, `SESSION_ID`,

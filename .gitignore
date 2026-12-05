@@ -26,13 +26,13 @@ build/
 dist/
 
 # --- Data: versioned by DVC, never by plain Git ------------------------------------
-# DVC manages these paths. Their *.dvc pointer files are committed.
-data/raw/
+# DVC writes a .gitignore next to each file it tracks (e.g. data/raw/.gitignore)
+# and those files are committed. The root file deliberately does NOT ignore
+# data/raw or data/processed: DVC skips .dvc files under git-ignored directories.
 data/data_raw/
-data/processed/
 data/interim/
-!data/**/.gitkeep
-# Small hand-made fixtures under tests/fixtures/ are committed on purpose.
+# The in-repo DVC remote (dvc-remote/) IS committed on purpose, so an evaluator
+# can run `dvc pull` after cloning without any credentials (DECISIONS.md D-006).
 
 # --- Models / experiment state (stored in MLflow and volumes, not Git) -----------
 mlruns/
