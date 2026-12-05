@@ -1,0 +1,23 @@
+# Public HTTPS entry point for the cloud VM deployment (D-020 deviation 2: the TLS proxy
+# arrives with deployment). Caddy obtains and renews a Let's Encrypt certificate for
+# SITE_ADDRESS (for example 129-146-12-34.sslip.io) on its own.
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	# Prometheus scrapes /metrics on the internal network; it is not public.
+	@internal path /metrics /metrics/*
+	respond @internal 404
+
+	reverse_proxy api:8000
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	log {
+		output stdout
+	}
+}
