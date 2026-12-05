@@ -110,7 +110,7 @@ curl http://127.0.0.1:8000/health
 curl http://127.0.0.1:8000/ready
 curl http://127.0.0.1:8000/metrics
 ```
-The API reads agent state from `STATE_DIR` and never writes it (see DECISIONS.md D-015).
+The API reads agent state from `STATE_DIR` and never writes it (see DECISIONS.md D-015). The one exception, from Gate 9, is the instructor API URL saved through the URL window, which the api writes to the ledger's `runtime_config` (see [Instructor API URL window](#instructor-api-url-window)).
 
 ## Replay agent
 `python -m nvda_market_intelligence.agent` polls the instructor API (`GET /v1/session`, `GET /v1/bars?limit=`) and submits with `POST /v1/predictions` and `POST /v1/agent-events`. Every request carries the bearer token. `MARKET_API_URL` is a base URL without `/v1`.
@@ -143,7 +143,7 @@ Nothing is marked accepted without a receipt. Per-request timeout: `HTTP_TIMEOUT
   - `agent_receipts.jsonl`: `payload`, `http_status`, `receipt`, `timestamp_utc`, `error`
   - `snapshots/`: the bars response used for each decision (first fetch per event, stored as sorted compact JSON of the parsed response)
 - Offline vs replay: `DATA_MODE=offline` never constructs a market client, decides once on the local `DATASET_PATH` and logs locally (a test proves zero connections to `MARKET_API_URL`). `DATA_MODE=replay` talks to the instructor API.
-- Runtime instructor URL: the agent reads `market_api_url` from the ledger's `runtime_config` at the start of every poll. Precedence: saved value, then `MARKET_API_URL`, then unset (the agent waits in `NOT_CONFIGURED`). Replay start-up still requires `MARKET_API_URL` until Gate 9 relaxes that check together with the URL entry page. A `PENDING` envelope is always retried against the URL it was first sent to. The page and admin endpoint to set it come in Gate 9 (DECISIONS.md D-016).
+- Runtime instructor URL: the agent reads `market_api_url` from the ledger's `runtime_config` at the start of every poll. Precedence: saved value, then `MARKET_API_URL`, then unset (the agent waits in `NOT_CONFIGURED`). From Gate 9, replay starts without `MARKET_API_URL` (token and session are still required). A `PENDING` envelope is always retried against the URL it was first sent to. Set the URL through the [Instructor API URL window](#instructor-api-url-window) (DECISIONS.md D-016, D-020).
 
 Run locally against the mock:
 ```bash
@@ -197,12 +197,63 @@ docker run --rm --entrypoint promtool -v "$PWD/monitoring/prometheus:/etc/promet
 docker run --rm --entrypoint promtool -v "$PWD/monitoring/prometheus:/etc/prometheus:ro" -w /etc/prometheus/tests prom/prometheus:v3.5.0 test rules nvda_rules_test.yml
 ```
 
+## Instructor API URL window
+The instructor can point a running deployment at their market server without SSH, editing `.env` or restarting containers (owner plan section 8.5, DECISIONS.md D-020).
+
+1. Open http://127.0.0.1:8000/ in a browser. With no URL configured, a modal asks for the **Instructor API URL** (base URL without `/v1`, for example `https://<instructor-host>`). With one configured, the page shows the active URL and a **Change** button.
+2. Enter the URL and the admin token (a password field; `CONFIG_ADMIN_TOKEN`), then **Save**. On success the agent uses the new URL from its next poll.
+
+The same with curl (`CONFIG_ADMIN_TOKEN` is shared with the instructor out of band; never paste it into a tracked file):
+```bash
+curl http://127.0.0.1:8000/config/market-api
+curl -X PUT http://127.0.0.1:8000/config/market-api   -H "Authorization: Bearer $CONFIG_ADMIN_TOKEN"   -H "Content-Type: application/json"   -d '{"market_api_url": "https://<instructor-host>"}'
+```
+
+| Endpoint | Behaviour |
+|---|---|
+| `GET /` | The static page with the modal |
+| `GET /config/market-api` | `{market_api_url, source, set_at_utc, set_by, allow_runtime}`; `source` is `runtime`, `env` or `unset`. Never returns the token |
+| `PUT /config/market-api` | Needs `Authorization: Bearer <CONFIG_ADMIN_TOKEN>` (401 otherwise). 403 when `ALLOW_RUNTIME_API_URL=false` or `CONFIG_ADMIN_TOKEN` is empty. At most 5 PUTs per minute (429) |
+
+Validation before a URL is saved:
+- `https` only; `http` is accepted only for `localhost`, `127.0.0.1`, `::1` and the Compose service `mock-market` (local testing).
+- A trailing `/` is stripped; a URL ending in `/v1` is rejected.
+- No credentials, query string or fragment.
+- Reachability probe: `GET <url>/v1/session` with the `MARKET_API_TOKEN` bearer must return 200 and a JSON object within 5 s. Otherwise the response is 422 with the HTTP status or "unreachable", and the old URL stays active.
+
+A saved URL is stored in the ledger's `runtime_config` (it survives restarts), appended to the ledger table `config_changes`, logged as a `CONFIG_CHANGE` line (old URL, new URL, probe result) in `agent_events.jsonl` and counted by `nvda_market_api_config_changes_total`. `CONFIG_CHANGE` is not sent to the central `/v1/agent-events`, because it is not in the README action enum. A URL that fails the reachability probe is also logged as `CONFIG_CHANGE` with outcome `REJECTED`, and the previous URL stays active.
+
+Precedence: URL saved through the window > `MARKET_API_URL` > unset. When unset in replay mode, the agent state is `NOT_CONFIGURED` and `/ready` returns 503 with reason "market API URL not configured". A `PENDING` envelope is still retried against the URL it was first sent to.
+
+## Running with Compose
+```bash
+make init                     # creates missing git-ignored secret files (random Postgres and Grafana passwords, a Slack placeholder)
+docker compose up --build -d  # or: make up
+make smoke                    # curls the running stack
+make test                     # ruff and pytest through uv on the host
+make train                    # runs the trainer inside the app image (docker compose run)
+make logs
+make down
+```
+Replace the Slack placeholder in `secrets/slack_webhook_url.txt` with the real Incoming Webhook before relying on alerts.
+
+| Service | Host port (127.0.0.1 only) |
+|---|---|
+| api | 8000 |
+| mlflow | 5000 (`MLFLOW_HOST_PORT`) |
+| prometheus | 9090 |
+| alertmanager | 9093 |
+| grafana | 3000 |
+
+Every long-running service has a healthcheck, a restart policy and memory and CPU limits, and starts only after the services it depends on are healthy (see `compose.yaml`). State lives in named volumes, which survive `docker compose restart` and `docker compose down` followed by `up`; only `docker compose down -v` deletes them.
+
 ## Configuration
 Every variable is documented in [.env.example](.env.example). The contract variables are
 `ROLL_NO`, `DATA_MODE`, `DATASET_PATH`, `MARKET_API_URL`, `MARKET_API_TOKEN`, `SESSION_ID`,
 `POLL_SECONDS`, `BARS_LIMIT`, `EVIDENCE_PATH` and `SLACK_WEBHOOK_URL`.
 - `DATA_MODE=offline` needs no credentials and never contacts the instructor API.
-- `DATA_MODE=replay` refuses to start unless URL, token and session are all set.
+- `DATA_MODE=replay` refuses to start unless `MARKET_API_TOKEN` and `SESSION_ID` are set. `MARKET_API_URL` may be empty: the agent then waits in `NOT_CONFIGURED` until the URL is set through the URL window.
+- `CONFIG_ADMIN_TOKEN` protects `PUT /config/market-api` (empty disables it); `ALLOW_RUNTIME_API_URL=false` turns the window off so only `MARKET_API_URL` is used.
 - Drift and quality-gate thresholds are frozen in source (DECISIONS.md D-008) and are not configured through env.
 
 ## Security
