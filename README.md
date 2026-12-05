@@ -31,7 +31,8 @@ The api and agent are separate containers built from one image. All state lives 
 |---|---|
 | `docs/NVDA_MLOPS_ENGINEERING_EXECUTION_PLAN.md` | Original plan of record |
 | `PLAN.md`, `DECISIONS.md` | Execution status and ADRs |
-| `src/nvda_market_intelligence/` | Application package: `config`, `data` (ingest/validate), `features` (labels, causal features), `models` (candidates, metrics, evaluation) |
+| `src/nvda_market_intelligence/` | Application package: `config`, `data` (ingest/validate), `features` (labels, causal features), `models` (candidates, metrics, evaluation), `contracts` (Pydantic envelope and status), `persistence` (agent state store), `api` (FastAPI app and Prometheus metrics), `lifecycle` (training, model registry, run export) |
+| `compose.yaml`, `docker/` | Compose stack (PostgreSQL, MLflow, api) and the image build contexts |
 | `reports/evaluation/` | Generated Gate 3 evaluation report, summary and DVC metrics |
 | `tests/` | `unit`, `contract`, `integration`, `chaos` suites |
 | `.github/workflows/ci.yml` | CI on push and pull request |
@@ -89,6 +90,27 @@ uv run python -m nvda_market_intelligence.lifecycle.train --data data/processed/
 - Each training is one MLflow run (experiment `nvda-next-session-direction`) with params, per-fold metrics, data/DVC/Git provenance and the exact model bytes.
 - The model store (`MODEL_DIR`) keeps immutable versions `nvda-v1`, `nvda-v2`, …, an atomically replaced `active.json` and an append-only `history.jsonl`. Every load re-checks the SHA-256 first.
 - Evidence: [model manifest](evidence/manifests/model_manifest.json), [run export](evidence/mlflow/runs_export.json), [promotion history](evidence/manifests/promotion_history.jsonl).
+
+## Student API (port 8000)
+| Endpoint | Description |
+|---|---|
+| `GET /health` | 200 `{status:"ok", roll_no}` (`roll_no` is a string, leading zeros kept) |
+| `GET /ready` | 200 when the active model is verified and loaded, else 503; body `{ready, model_version}`. Reloads when `active.json` changes |
+| `GET /prediction/latest` | Last attempted prediction envelope; 404 before the first attempt; never contains secrets |
+| `GET /metrics` | Prometheus text exposition |
+| `GET /agent/status` | `{roll_no, last_event_id, state, last_action, model_version, drift_detected, last_receipt_id}`; fields are null before the first event |
+
+- Agent `state`: `STARTING`, `WAITING`, `PROCESSING`, `CLOSED`, `FINISHED`, `ERROR`.
+- Agent `last_action`: `FETCH`, `VALIDATE`, `DRIFT_CHECK`, `RETRAIN_REQUESTED`, `TRAIN`, `QUALITY_CHECK`, `PROMOTE`, `REJECT`, `PREDICT`, `SUBMIT`, `ABSTAIN`, `ERROR`.
+- Metrics: `nvda_predictions_total{status="PREDICTED"|"ABSTAINED"}`, `nvda_data_validation_failures_total`, `nvda_drift_detected` (0/1), `nvda_model_retrains_total{outcome="promoted"|"rejected"|"failed"}`, `nvda_prediction_latency_seconds` (histogram), `nvda_submission_failures_total`, plus `nvda_model_info{model_version}` and `nvda_api_ready`. All required series exist with value 0 before the first event.
+
+```
+docker compose up -d --build api
+curl http://127.0.0.1:8000/health
+curl http://127.0.0.1:8000/ready
+curl http://127.0.0.1:8000/metrics
+```
+The API reads agent state from `STATE_DIR` and never writes it (see DECISIONS.md D-015).
 
 ## Configuration
 Every variable is documented in [.env.example](.env.example). The contract variables are
