@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pull-based continuous deployment for the OCI VM. Run by nvda-update.timer every
+# Pull-based continuous deployment for the cloud VM. Run by nvda-update.timer every
 # 5 minutes: when origin/main has new commits it fast-forwards, refreshes DVC data
 # and rebuilds/restarts the stack. Named volumes (state, evidence, models, certs)
 # are kept. `update.sh --force` redeploys even without new commits.
@@ -7,7 +7,7 @@ set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$REPO_DIR"
-COMPOSE=(docker compose -f compose.yaml -f deploy/oci/compose.oci.yaml)
+COMPOSE=(docker compose -f compose.yaml -f deploy/vm/compose.vm.yaml)
 export PATH="$HOME/.local/bin:$PATH"
 
 exec 9>/tmp/nvda-update.lock

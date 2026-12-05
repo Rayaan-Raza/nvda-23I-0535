@@ -1,4 +1,4 @@
-# Public HTTPS entry point for the OCI deployment (D-020 deviation 2: the TLS proxy
+# Public HTTPS entry point for the cloud VM deployment (D-020 deviation 2: the TLS proxy
 # arrives with deployment). Caddy obtains and renews a Let's Encrypt certificate for
 # SITE_ADDRESS (for example 129-146-12-34.sslip.io) on its own.
 {$SITE_ADDRESS} {

@@ -1,15 +1,15 @@
-# OCI overlay: adds the public HTTPS reverse proxy in front of the api.
+# Cloud VM overlay (Azure or OCI): adds the public HTTPS reverse proxy in front of the api.
 # Use with the base file, from the repository root:
-#   docker compose -f compose.yaml -f deploy/oci/compose.oci.yaml up --build -d
+#   docker compose -f compose.yaml -f deploy/vm/compose.vm.yaml up --build -d
 # Only Caddy publishes ports on all interfaces (80 for the ACME challenge and the
 # redirect, 443 for HTTPS). Every other service stays bound to 127.0.0.1.
 services:
   caddy:
     image: caddy:2.10.2@sha256:c3d7ee5d2b11f9dc54f947f68a734c84e9c9666c92c88a7f30b9cba5da182adb
     environment:
-      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in .env (see deploy/oci/README.md)}
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in .env (see deploy/vm/README.md)}
     volumes:
-      - ./deploy/oci/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./deploy/vm/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data                               # certificates; survive restarts
       - caddy-config:/config
     ports:

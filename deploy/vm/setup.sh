@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# One-time bootstrap of the OCI VM (Ubuntu 22.04/24.04, ARM64 or x86_64).
-# Run from the repository root of a fresh clone, as the default `ubuntu` user:
+# One-time bootstrap of a cloud VM (Azure or OCI; Ubuntu 22.04/24.04, x86_64 or ARM64).
+# Run from the repository root of a fresh clone, as the VM's admin user:
 #   git clone https://github.com/Rayaan-Raza/nvda-23I-0535.git && cd nvda-23I-0535
-#   bash deploy/oci/setup.sh
+#   bash deploy/vm/setup.sh
+# Optional: SITE_ADDRESS=<dns-name> bash deploy/vm/setup.sh to use a DNS name (for
+# example an Azure DNS label) instead of <ip-with-dashes>.sslip.io.
 # Idempotent: re-running keeps existing .env values, secrets and volumes.
 # No secret value is ever printed.
 set -euo pipefail
@@ -10,7 +12,7 @@ set -euo pipefail
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$REPO_DIR"
 RUN_USER="$(id -un)"
-COMPOSE="docker compose -f compose.yaml -f deploy/oci/compose.oci.yaml"
+COMPOSE="docker compose -f compose.yaml -f deploy/vm/compose.vm.yaml"
 
 step() { printf '\n==> %s\n' "$*"; }
 
@@ -30,13 +32,23 @@ fi
 sudo systemctl enable --now docker
 sudo usermod -aG docker "$RUN_USER"
 
+step "Swap (headroom for image builds and retraining on VMs under 8 GB)"
+mem_kb="$(awk '/MemTotal/ {print $2}' /proc/meminfo)"
+if (( mem_kb < 8000000 )) && ! swapon --show | grep -q .; then
+  sudo fallocate -l 4G /swapfile
+  sudo chmod 600 /swapfile
+  sudo mkswap /swapfile >/dev/null
+  sudo swapon /swapfile
+  grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab >/dev/null
+fi
+
 step "uv (for dvc pull on the host)"
 if ! command -v uv >/dev/null 2>&1 && [[ ! -x "$HOME/.local/bin/uv" ]]; then
   curl -LsSf https://astral.sh/uv/install.sh | sh
 fi
 export PATH="$HOME/.local/bin:$PATH"
 
-step "Host firewall: allow 80 and 443 (Oracle Ubuntu images reject them by default)"
+step "Host firewall: allow 80 and 443 (Oracle images reject them by default; harmless elsewhere)"
 for port in 80 443; do
   sudo iptables -C INPUT -p tcp --dport "$port" -m conntrack --ctstate NEW -j ACCEPT 2>/dev/null \
     || sudo iptables -I INPUT 1 -p tcp --dport "$port" -m conntrack --ctstate NEW -j ACCEPT
@@ -58,8 +70,11 @@ set_env_if_missing() {  # name value
     printf '%s=%s\n' "$1" "$2" >> .env
   fi
 }
-public_ip="$(curl -fsS https://api.ipify.org)"
-set_env_if_missing SITE_ADDRESS "${public_ip//./-}.sslip.io"
+if [[ -z "${SITE_ADDRESS:-}" ]]; then
+  public_ip="$(curl -fsS https://api.ipify.org)"
+  SITE_ADDRESS="${public_ip//./-}.sslip.io"
+fi
+set_env_if_missing SITE_ADDRESS "$SITE_ADDRESS"
 set_env_if_missing CONFIG_ADMIN_TOKEN "$(python3 -c 'import secrets;print(secrets.token_urlsafe(32))')"
 chmod 600 .env
 mkdir -p secrets
@@ -101,7 +116,7 @@ After=network-online.target docker.service
 Type=oneshot
 User=${RUN_USER}
 WorkingDirectory=${REPO_DIR}
-ExecStart=${REPO_DIR}/deploy/oci/update.sh
+ExecStart=${REPO_DIR}/deploy/vm/update.sh
 EOF
 sudo tee /etc/systemd/system/nvda-update.timer >/dev/null <<'EOF'
 [Unit]
@@ -115,7 +130,7 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 EOF
-chmod +x deploy/oci/update.sh
+chmod +x deploy/vm/update.sh
 sudo systemctl daemon-reload
 sudo systemctl enable --now nvda-update.timer
 
