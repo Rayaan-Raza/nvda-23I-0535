@@ -122,7 +122,7 @@ The API reads agent state from `STATE_DIR` and never writes it (see DECISIONS.md
 | `CLOSED` | No new submission. An identical retry of a `PENDING` payload may recover a lost receipt; a 409 marks it `CLOSED_UNSENT`. |
 | `FINISHED` | Stops prediction polling and keeps delivering evidence until `evidence_deadline_utc`. |
 
-- Decisions: `INVALID_DATA` (Gate 2 validator failed; raw snapshot kept), `INSUFFICIENT_DATA` (fewer bars than the feature warm-up), `MODEL_UNAVAILABLE` (no verified model, or trained after `as_of`), otherwise `PREDICTED`. `drift_detected` stays false until Gate 7.
+- Decisions: `INVALID_DATA` (Gate 2 validator failed; raw snapshot kept), `INSUFFICIENT_DATA` (fewer bars than the feature warm-up), `MODEL_UNAVAILABLE` (no verified model, or trained after `as_of`), otherwise `PREDICTED`. `drift_detected` reflects the drift check (see [Drift and retraining](#drift-and-retraining)).
 - Agent `state`: `STARTING`, `NOT_CONFIGURED`, `WAITING`, `PROCESSING`, `CLOSED`, `FINISHED`, `ERROR`. The state store from Gate 5 is updated after each step.
 - Idempotency: the outbox (SQLite `STATE_DIR/agent_ledger.sqlite3`, unique per session, roll number and event id) keeps the exact payload bytes. After a restart a `PENDING` row is resent with the same bytes to the same base URL, and an accepted event is never decided again. Evidence events are delivered after the prediction and never delay it.
 
@@ -157,6 +157,26 @@ docker compose --profile mock up -d api mock-market agent
 The mock auto-opens an event every 20 s from row 1007 of the dev CSV. With the dev data, `as_of` precedes nvda-v2's `trained_through`, so the agent correctly abstains `MODEL_UNAVAILABLE` unless nvda-v1 is active in the mounted model store.
 
 The mock is for development only; the central API is never called during development. See DECISIONS.md D-017.
+
+## Drift and retraining
+The agent checks input drift on every processed event and retrains in the background when drift is confirmed. All thresholds are frozen in `src/nvda_market_intelligence/lifecycle/policy.py`; the module reads no environment variables and its SHA-256 (`policy_sha256()`) is written into every `DRIFT_CHECK` detail and candidate manifest (DECISIONS.md D-018).
+
+| Setting | Value |
+|---|---|
+| Monitored features | `ret_1`, `vol_20`, `range_pct`, `rel_volume_20` |
+| Statistic | PSI, 10 quantile bins from the reference window, epsilon 1e-4 for empty bins |
+| Current window | 60 most recent valid feature rows |
+| Reference window | 250 visible feature rows immediately before the current window |
+| Drift | at least 2 features with PSI >= 0.25 |
+| Confirmation | 2 consecutive valid events |
+| Too few rows | `INSUFFICIENT_WINDOW` (no statistic) |
+| Invalid bars | `INVALID_DATA`, counted as a validation failure, never as drift |
+
+- **Episodes** (ledger `runtime_config`, key `drift_episode`): `RETRAIN_REQUESTED` (on confirmation) → `BLOCKED_INSUFFICIENT_LABELS`, `PROMOTED` or `REJECTED` (a training error is treated as blocked and retried); `RESOLVED` when drift clears. One `RETRAIN_REQUESTED` per episode; a blocked episode retries on each later event; a new episode starts only after the previous one resolved.
+- **Retraining** runs in a background thread (one at a time) and never blocks polling or submission. The agent keeps predicting with the incumbent while drift is present.
+- **Quality gate**: a logistic regression candidate is fitted on all matured labelled rows except the last 60 (at least 250 rows, else `BLOCKED_INSUFFICIENT_LABELS`); candidate and incumbent are scored on those same last 60 rows. The candidate passes only if its probabilities are finite and in [0, 1], its Brier is <= incumbent Brier - 0.001, and its balanced accuracy is at most 0.05 below the incumbent's (when both classes are present).
+- **Promotion**: every candidate is registered as an immutable `nvda-vN` (hash verified, reloaded, smoke prediction); only a passing one is activated (atomic `active.json`, `history.jsonl` action `PROMOTE`). Roll back with `registry.rollback`. The `agent` service mounts the model store read-write; the api stays read-only.
+- **Evidence**: `agent_events.jsonl` actions `DRIFT_CHECK`, `RETRAIN_REQUESTED`, `TRAIN`, `QUALITY_CHECK`, `PROMOTE` or `REJECT`; metrics `nvda_drift_detected` and `nvda_model_retrains_total{outcome}`. With `MLFLOW_TRACKING_URI` set, each candidate training is also one MLflow run; otherwise the candidate manifest is the lineage record.
 
 ## Configuration
 Every variable is documented in [.env.example](.env.example). The contract variables are
