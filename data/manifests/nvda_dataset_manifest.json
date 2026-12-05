@@ -1,0 +1,83 @@
+{
+  "dataset_schema_version": "nvda-bars/1.0",
+  "snapshot": {
+    "label": "v1",
+    "through": "2017-02-07",
+    "full_source_range": [
+      "2013-02-08",
+      "2018-02-07"
+    ]
+  },
+  "source": {
+    "path": "data/raw/all_stocks_5yr.csv",
+    "sha256": "6aea253cd19de60b568143991aaf1fa482456565c389205658d236e595e716cf",
+    "bytes": 29580549,
+    "columns": [
+      "date",
+      "open",
+      "high",
+      "low",
+      "close",
+      "volume",
+      "Name"
+    ],
+    "profile": {
+      "rows": 619040,
+      "tickers": 505,
+      "null_counts": {
+        "date": 0,
+        "open": 11,
+        "high": 8,
+        "low": 8,
+        "close": 0,
+        "volume": 0,
+        "Name": 0
+      },
+      "rows_with_incomplete_ohlc": 11,
+      "complete_rows_violating_ohlc": 12,
+      "note": "anomalies in other tickers are reported, not repaired, and never used"
+    }
+  },
+  "transformation": {
+    "code_sha256": "4f1a809fd34d4cf6217a32c9acd1cb9c944cb791627c55383a23af3ce58f0e87",
+    "steps": [
+      "sha256 source",
+      "filter Name == 'NVDA' before any shift",
+      "stable sort by date",
+      "drop ticker column; keep six contract columns",
+      "validate (abort on any violation; no repair)",
+      "cast volume to int64",
+      "inclusive date cutoff",
+      "deterministic CSV (LF, no index)"
+    ],
+    "price_adjustment_applied": false,
+    "rows_excluded_from_target_ticker": 0
+  },
+  "output": {
+    "path": "data/processed/nvda.csv",
+    "sha256": "4f32dd795f7c8461dcae31b92011f9fd0009e8954c9dba4c927345a803221f11",
+    "bytes": 43566,
+    "rows": 1007,
+    "columns": [
+      "date",
+      "open",
+      "high",
+      "low",
+      "close",
+      "volume"
+    ],
+    "first_date": "2013-02-08",
+    "last_date": "2017-02-07",
+    "next_session_transitions": 1006,
+    "final_row_unlabeled": true
+  },
+  "validation": {
+    "ok": true,
+    "n_rows": 1259,
+    "n_issues": 0,
+    "n_invalid_rows": 0,
+    "counts_by_rule": {},
+    "issues": [],
+    "issues_truncated": false
+  }
+}
