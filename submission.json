@@ -1,0 +1,13 @@
+{
+  "roll_no": "23I-0535",
+  "repo_url": "https://github.com/Rayaan-Raza/nvda-23I-0535",
+  "challenge_path": "challenge.md",
+  "plan_path": "PLAN.md",
+  "compose_path": "compose.yaml",
+  "test_command": "make test",
+  "train_command": "make train",
+  "evidence_path": "evidence/",
+  "prompt_log_path": "prompts.jsonl",
+  "model_manifest_path": "evidence/manifests/model_manifest.json",
+  "ci_workflow_path": ".github/workflows/ci.yml"
+}
