@@ -31,7 +31,7 @@ The api and agent are separate containers built from one image. All state lives 
 |---|---|
 | `docs/NVDA_MLOPS_ENGINEERING_EXECUTION_PLAN.md` | Original plan of record |
 | `PLAN.md`, `DECISIONS.md` | Execution status and ADRs |
-| `src/nvda_market_intelligence/` | Application package: `config`, `data` (ingest/validate), `features` (labels, causal features), `models` (candidates, metrics, evaluation), `contracts` (Pydantic envelope and status), `persistence` (agent state store), `api` (FastAPI app and Prometheus metrics), `lifecycle` (training, model registry, run export) |
+| `src/nvda_market_intelligence/` | Application package: `config`, `data` (ingest/validate), `features` (labels, causal features), `models` (candidates, metrics, evaluation), `contracts` (Pydantic envelope and status), `persistence` (agent state store), `api` (FastAPI app and Prometheus metrics), `lifecycle` (training, model registry, run export), `market` (instructor API client, canonical hash), `agent` (ledger, evidence, decisions, replay loop), `mock_market` (local mock of the instructor API) |
 | `compose.yaml`, `docker/` | Compose stack (PostgreSQL, MLflow, api) and the image build contexts |
 | `reports/evaluation/` | Generated Gate 3 evaluation report, summary and DVC metrics |
 | `tests/` | `unit`, `contract`, `integration`, `chaos` suites |
@@ -111,6 +111,52 @@ curl http://127.0.0.1:8000/ready
 curl http://127.0.0.1:8000/metrics
 ```
 The API reads agent state from `STATE_DIR` and never writes it (see DECISIONS.md D-015).
+
+## Replay agent
+`python -m nvda_market_intelligence.agent` polls the instructor API (`GET /v1/session`, `GET /v1/bars?limit=`) and submits with `POST /v1/predictions` and `POST /v1/agent-events`. Every request carries the bearer token. `MARKET_API_URL` is a base URL without `/v1`.
+
+| Phase | Agent behaviour |
+|---|---|
+| `WAITING` | No prediction and no bar fetch; keeps polling the session. |
+| `OPEN` | Fetches bars and checks that `session_id`, `event_id` and `as_of` match the session response (otherwise discards and polls again). Makes one decision per event, stores the exact envelope in the outbox before sending, sends it with retries and stores the receipt. |
+| `CLOSED` | No new submission. An identical retry of a `PENDING` payload may recover a lost receipt; a 409 marks it `CLOSED_UNSENT`. |
+| `FINISHED` | Stops prediction polling and keeps delivering evidence until `evidence_deadline_utc`. |
+
+- Decisions: `INVALID_DATA` (Gate 2 validator failed; raw snapshot kept), `INSUFFICIENT_DATA` (fewer bars than the feature warm-up), `MODEL_UNAVAILABLE` (no verified model, or trained after `as_of`), otherwise `PREDICTED`. `drift_detected` stays false until Gate 7.
+- Agent `state`: `STARTING`, `NOT_CONFIGURED`, `WAITING`, `PROCESSING`, `CLOSED`, `FINISHED`, `ERROR`. The state store from Gate 5 is updated after each step.
+- Idempotency: the outbox (SQLite `STATE_DIR/agent_ledger.sqlite3`, unique per session, roll number and event id) keeps the exact payload bytes. After a restart a `PENDING` row is resent with the same bytes to the same base URL, and an accepted event is never decided again. Evidence events are delivered after the prediction and never delay it.
+
+| Response | Behaviour |
+|---|---|
+| Transport error, timeout, 503 | Retry with exponential backoff (0.5 s doubling, max 5 s), identical bytes, until the event deadline (predictions) or evidence cutoff (agent-events) |
+| 429 | Same, honouring `Retry-After` |
+| 401, 403, 422 | Not retried; configuration or contract error, counted as a submission failure |
+| 409 | Closed, stale or conflicting event; not retried |
+| 201 | New receipt stored |
+| 200 | Identical retry; original receipt stored |
+
+Nothing is marked accepted without a receipt. Per-request timeout: `HTTP_TIMEOUT_SECONDS`.
+
+- Evidence under `EVIDENCE_PATH` (append-only UTF-8 JSONL, never containing the token):
+  - `predictions.jsonl`: `timestamp_utc`, `roll_no`, `session_id`, `event_id`, `attempt_no`, `payload`, `http_status`, `receipt`, `error` (one line per attempted request, failures included)
+  - `agent_events.jsonl`: `timestamp_utc`, `roll_no`, `session_id`, `event_id`, `action`, `outcome`, `model_version`, `details`
+  - `agent_receipts.jsonl`: `payload`, `http_status`, `receipt`, `timestamp_utc`, `error`
+  - `snapshots/`: the bars response used for each decision (first fetch per event, stored as sorted compact JSON of the parsed response)
+- Offline vs replay: `DATA_MODE=offline` never constructs a market client, decides once on the local `DATASET_PATH` and logs locally (a test proves zero connections to `MARKET_API_URL`). `DATA_MODE=replay` talks to the instructor API.
+- Runtime instructor URL: the agent reads `market_api_url` from the ledger's `runtime_config` at the start of every poll. Precedence: saved value, then `MARKET_API_URL`, then unset (the agent waits in `NOT_CONFIGURED`). Replay start-up still requires `MARKET_API_URL` until Gate 9 relaxes that check together with the URL entry page. A `PENDING` envelope is always retried against the URL it was first sent to. The page and admin endpoint to set it come in Gate 9 (DECISIONS.md D-016).
+
+Run locally against the mock:
+```bash
+uv run python -m nvda_market_intelligence.mock_market --data data/processed/nvda.csv --token devtoken --roll-no 23I-0535 --warmup-rows 1007 --port 8100
+DATA_MODE=replay MARKET_API_URL=http://127.0.0.1:8100 MARKET_API_TOKEN=devtoken SESSION_ID=mock-session uv run python -m nvda_market_intelligence.agent
+```
+Or with Compose (mock profile, internal network only; `MARKET_API_TOKEN` is a throwaway local value, `MARKET_API_URL=http://mock-market:8100`, `DATA_MODE=replay` and `SESSION_ID=mock-session` set for the `agent` service):
+```bash
+docker compose --profile mock up -d api mock-market agent
+```
+The mock auto-opens an event every 20 s from row 1007 of the dev CSV. With the dev data, `as_of` precedes nvda-v2's `trained_through`, so the agent correctly abstains `MODEL_UNAVAILABLE` unless nvda-v1 is active in the mounted model store.
+
+The mock is for development only; the central API is never called during development. See DECISIONS.md D-017.
 
 ## Configuration
 Every variable is documented in [.env.example](.env.example). The contract variables are
