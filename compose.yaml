@@ -72,6 +72,58 @@ services:
     restart: unless-stopped
     networks: [backend]
 
+  agent:
+    image: nvda-app:dev                                # same image as api (built by the api service)
+    depends_on:
+      api:
+        condition: service_started
+    command: ["python", "-m", "nvda_market_intelligence.agent"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      STATE_DIR: /state
+      MODEL_DIR: /models
+      EVIDENCE_PATH: /evidence
+      DATASET_PATH: /data/nvda.csv
+    volumes:
+      - state:/state                                   # ledger, outbox, runtime config, API state
+      - evidence:/evidence                             # predictions/agent_events/agent_receipts JSONL
+      - ${MODEL_DIR_HOST:-./models}:/models:ro
+      - ${DATA_DIR_HOST:-./data/processed}:/data:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import pathlib,sys; sys.exit(not pathlib.Path('/state/agent_status.json').exists())"]
+      interval: 15s
+      timeout: 3s
+      retries: 4
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    restart: on-failure                                # offline mode decides once and exits 0
+    networks: [backend]
+
+  # Development only: local mock of the instructor API (never the real one).
+  # docker compose --profile mock up -d ; admin routes stay on the internal network.
+  mock-market:
+    image: nvda-app:dev
+    profiles: [mock]
+    command: ["python", "-m", "nvda_market_intelligence.mock_market", "--host", "0.0.0.0",
+              "--data", "/data/nvda.csv", "--roll-no", "${ROLL_NO:-23I-0535}",
+              "--session-id", "${SESSION_ID:-mock-session}", "--warmup-rows", "1007",
+              "--event-seconds", "30", "--auto-advance-seconds", "20"]
+    environment:
+      MOCK_MARKET_TOKEN: ${MARKET_API_TOKEN:-}
+    volumes:
+      - ${DATA_DIR_HOST:-./data/processed}:/data:ro
+    healthcheck:
+      disable: true
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    networks: [backend]
+
 secrets:
   postgres_password:
     file: ./secrets/postgres_password.txt
@@ -80,6 +132,7 @@ volumes:
   pgdata:
   mlflow-artifacts:
   state:
+  evidence:
 
 networks:
   backend:

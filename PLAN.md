@@ -27,8 +27,8 @@ only after the owner replies `APPROVE GATE N`.
 | 2 | `feat/data-validation-dvc` | NVDA ingestion and validation, two DVC versions, manifest | ✅ approved, merged as PR #2 |
 | 3 | `feat/features-model-evaluation` | Causal features and labels, walk-forward evaluation, baseline vs LR vs challenger | ✅ approved ("Skip, go to Gate 4"), merged as PR #3 |
 | 4 | `feat/mlflow-lifecycle` | MLflow (Postgres backend), runs, artifacts, manifest, champion pointer | ✅ approved, merged as PR #4 |
-| 5 | `feat/fastapi-contract` | 5 student endpoints, Pydantic schemas, Prometheus metrics | 🔄 in review |
-| 6 | `feat/replay-agent` | Mock API, state machine, outbox, retries, receipts, evidence, offline guard | ⏳ |
+| 5 | `feat/fastapi-contract` | 5 student endpoints, Pydantic schemas, Prometheus metrics | ✅ approved, merged as PR #5 |
+| 6 | `feat/replay-agent` | Mock API, state machine, outbox, retries, receipts, evidence, offline guard | 🔄 in review |
 | 7 | `feat/drift-retraining` | PSI and performance drift, episodes, retrain, quality gate, promote, reject, rollback | ⏳ |
 | 8 | `feat/observability-slack` | Prometheus, Grafana, Alertmanager→Slack, real alert delivery | ⏳ |
 | 9 | `ci/docker-compose-ghcr` (part 1) | Compose hardening: health, limits, volumes, restart persistence | ⏳ |
@@ -133,3 +133,6 @@ No paid resources without explicit approval. Details are in DECISIONS.md D-005.
 | 2026-12-05 | 3 | Root `.gitignore` rule `models/` anchored to `/models/` | It silently hid `src/.../models/` and `tests/unit/models/` from Git and ruff; a hygiene test now guards this | Engineering fix |
 | 2026-12-05 | 5 | Model store bind-mounted read-only into the api container for this gate | Training inside the deployment (`make train`) and the model-store named volume arrive at Gate 9 | Engineering choice |
 | 2026-12-05 | 5 | Docs updated by a parallel background agent while code is written | Owner instruction to avoid end-of-gate delay | Owner |
+| 2026-12-05 | 5→6 | Owner plan section 8.5 (instructor API URL window) added by the owner in commit 309f567 and confirmed in scope | Owner requirement | Owner |
+| 2026-12-05 | 6 | Agent ledger, outbox and runtime_config in SQLite on the state volume instead of Postgres | Same transactional unique constraint and restart guarantees with no network hop in the submission path; identical behaviour in tests (D-016, D-017) | Pending owner approval at Gate 6 review |
+| 2026-12-05 | 6 | Mock market server and docs written by parallel subagents | Owner instruction to use subagents to speed up Gate 6 | Owner |

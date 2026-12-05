@@ -45,6 +45,7 @@ class AgentState(StrEnum):
     """Agent states reported by /agent/status (documented in README)."""
 
     STARTING = "STARTING"
+    NOT_CONFIGURED = "NOT_CONFIGURED"  # replay without a market API URL (plan 8.5)
     WAITING = "WAITING"
     PROCESSING = "PROCESSING"
     CLOSED = "CLOSED"
