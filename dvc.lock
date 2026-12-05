@@ -27,14 +27,14 @@ stages:
       size: 7012
     params:
       params.yaml:
-        snapshot.label: v1
-        snapshot.through: '2017-02-07'
+        snapshot.label: v2
+        snapshot.through:
     outs:
     - path: data/manifests/nvda_dataset_manifest.json
       hash: md5
-      md5: 6e4d877edfce3663f768dd3233960ac8
-      size: 2005
+      md5: b0af1591c55b81c7ba1ba096266fb7dd
+      size: 1985
     - path: data/processed/nvda.csv
       hash: md5
-      md5: 41d3fbba2def36ad6d636518432a9d82
-      size: 43566
+      md5: 42b763422347afac23e5491c4f9b03a7
+      size: 55415

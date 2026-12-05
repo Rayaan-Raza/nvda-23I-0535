@@ -1,8 +1,8 @@
 {
   "dataset_schema_version": "nvda-bars/1.0",
   "snapshot": {
-    "label": "v1",
-    "through": "2017-02-07",
+    "label": "v2",
+    "through": null,
     "full_source_range": [
       "2013-02-08",
       "2018-02-07"
@@ -47,7 +47,7 @@
       "drop ticker column; keep six contract columns",
       "validate (abort on any violation; no repair)",
       "cast volume to int64",
-      "inclusive date cutoff",
+      "no cutoff",
       "deterministic CSV (LF, no index)"
     ],
     "price_adjustment_applied": false,
@@ -55,9 +55,9 @@
   },
   "output": {
     "path": "data/processed/nvda.csv",
-    "sha256": "4f32dd795f7c8461dcae31b92011f9fd0009e8954c9dba4c927345a803221f11",
-    "bytes": 43566,
-    "rows": 1007,
+    "sha256": "7d6111d0d9ec78b6b310038e1a65dd78ac76769dde5d3c96e46cdef531e17d48",
+    "bytes": 55415,
+    "rows": 1259,
     "columns": [
       "date",
       "open",
@@ -67,8 +67,8 @@
       "volume"
     ],
     "first_date": "2013-02-08",
-    "last_date": "2017-02-07",
-    "next_session_transitions": 1006,
+    "last_date": "2018-02-07",
+    "next_session_transitions": 1258,
     "final_row_unlabeled": true
   },
   "validation": {
