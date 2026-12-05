@@ -34,3 +34,6 @@ k8s
 
 # DVC remote objects are for `dvc pull`, never for an image layer.
 dvc-remote
+# Exception: the Render image (docker/render) bakes in the NVDA dataset, because the
+# free plan has no volume. It is the DVC object for data/processed/nvda.csv (dvc.lock).
+!dvc-remote/files/md5/42/b763422347afac23e5491c4f9b03a7

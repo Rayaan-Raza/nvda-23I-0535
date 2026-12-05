@@ -1,0 +1,35 @@
+# Render Blueprint: one free web service running the API and the agent (docker/render).
+# Render redeploys it on every commit to main. Secrets are entered in the Render
+# dashboard (sync: false) and never committed. See docs/deploy-render.md.
+services:
+  - type: web
+    name: nvda-23i-0535
+    runtime: docker
+    plan: free
+    repo: https://github.com/Rayaan-Raza/nvda-23I-0535
+    branch: main
+    dockerfilePath: ./docker/render/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: ROLL_NO
+        value: "23I-0535"
+      - key: DATA_MODE
+        value: offline              # set to replay in the dashboard for the replay week
+      - key: LOG_LEVEL
+        value: INFO
+      - key: POLL_SECONDS
+        value: "5"
+      - key: BARS_LIMIT
+        value: "750"
+      - key: HTTP_TIMEOUT_SECONDS
+        value: "10"
+      - key: MARKET_API_URL         # base URL without /v1; can also be set in the URL window
+        sync: false
+      - key: MARKET_API_TOKEN
+        sync: false
+      - key: SESSION_ID
+        sync: false
+      - key: CONFIG_ADMIN_TOKEN     # bearer token for PUT /config/market-api
+        generateValue: true

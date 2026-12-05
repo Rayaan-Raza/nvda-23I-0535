@@ -1,0 +1,22 @@
+# Keeps the free Render service awake (it sleeps after 15 minutes without traffic) by
+# requesting /health every 10 minutes. Set the repository variable RENDER_URL
+# (Settings → Secrets and variables → Actions → Variables), e.g. https://nvda-23i-0535.onrender.com
+name: render-keepalive
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    if: ${{ vars.RENDER_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping /health
+        env:
+          RENDER_URL: ${{ vars.RENDER_URL }}
+        run: curl -fsS --retry 5 --retry-delay 20 --retry-all-errors --max-time 60 "$RENDER_URL/health"
